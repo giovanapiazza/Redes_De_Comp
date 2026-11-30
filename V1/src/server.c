@@ -8,6 +8,7 @@
 #include <pthread.h>
 #include <signal.h>
 #include <stdint.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,7 +22,8 @@
 #define CONNECTION_MAX 128
 #define REQUEST_MAX 100
 #define TIMEOUT_MS 10000
-static volatile sig_atomic_t stopping = 0;
+_Static_assert(ATOMIC_INT_LOCK_FREE == 2, "flag de parada precisa ser lock-free");
+static atomic_int stopping;
 static int root_fd;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t empty = PTHREAD_COND_INITIALIZER;
@@ -67,10 +69,10 @@ static int header(int fd, int status, const char *mime, uint64_t size, int close
         close_it ? "close" : "keep-alive", status == 405 ? "Allow: GET, HEAD\r\n" : "");
     return send_all(fd, buf, (size_t)n);
 }
-static void error_response(int fd, int status, int close_it, int head) {
+static int error_response(int fd, int status, int close_it, int head) {
     char body[160]; int n = snprintf(body, sizeof body, "%d %s\n", status, reason(status));
-    if (header(fd, status, "text/plain; charset=utf-8", (uint64_t)n, close_it) == 0 && !head)
-        (void)send_all(fd, body, (size_t)n);
+    int result = header(fd, status, "text/plain; charset=utf-8", (uint64_t)n, close_it);
+    return result == 0 && !head ? send_all(fd, body, (size_t)n) : result;
 }
 /* Lê apenas o cabecalho; preserva bytes da proxima requisicao em buffer. */
 static int read_header(int fd, char *buf, size_t *used, size_t *length) {
@@ -201,7 +203,7 @@ static int open_resource(const char *target, int *status, char *path) {
 }
 static const char *mime(const char *path) {
     const char *ext = strrchr(path, '.'); if (!ext) return "application/octet-stream";
-    if (!strcasecmp(ext, ".html")) return "text/html; charset=utf-8";
+    if (!strcasecmp(ext, ".html") || !strcasecmp(ext, ".htm")) return "text/html; charset=utf-8";
     if (!strcasecmp(ext, ".css")) return "text/css; charset=utf-8";
     if (!strcasecmp(ext, ".js")) return "text/javascript; charset=utf-8";
     if (!strcasecmp(ext, ".txt")) return "text/plain; charset=utf-8";
@@ -223,7 +225,7 @@ static void *serve(void *arg) {
         int close_it = r.close || count == REQUEST_MAX;
         char path[PATH_MAX_LOCAL]; int file = open_resource(r.target, &status, path);
         uint64_t bytes = 0; int result = 0;
-        if (file < 0) error_response(c->fd, status, close_it, r.head);
+        if (file < 0) result = error_response(c->fd, status, close_it, r.head);
         else {
             struct stat st;
             if (fstat(file, &st)) { status = 500; error_response(c->fd, status, 1, r.head); close_it = 1; }
@@ -242,10 +244,11 @@ static void *serve(void *arg) {
             close(file);
         }
         pthread_mutex_lock(&lock);
+        int active_snapshot = active;
+        pthread_mutex_unlock(&lock);
         fprintf(stdout, "ip=%s socket=%d request=%d method=%s target=%s status=%d bytes=%llu connection=%s active=%d\n",
             c->ip, c->fd, count, r.method, r.target, status, (unsigned long long)bytes,
-            close_it ? "close" : "keep-alive", active); fflush(stdout);
-        pthread_mutex_unlock(&lock);
+            close_it ? "close" : "keep-alive", active_snapshot); fflush(stdout);
         if (close_it || result < 0) break;
     }
     pthread_mutex_lock(&lock);
@@ -262,6 +265,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < CONNECTION_MAX; i++) clients[i] = -1;
     struct sigaction sa = {0}; sa.sa_handler = stop_signal; sigemptyset(&sa.sa_mask);
     sigaction(SIGINT, &sa, NULL); sigaction(SIGTERM, &sa, NULL); signal(SIGPIPE, SIG_IGN);
+
     int listener = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (listener < 0) { perror("socket"); close(root_fd); return 1; }
     int yes = 1; setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof yes);
@@ -292,8 +296,10 @@ int main(int argc, char **argv) {
             pthread_mutex_lock(&lock); close(fd); clients[slot] = -1; active--; pthread_mutex_unlock(&lock); free(c);
         } else pthread_detach(thread);
     }
+    stopping = 1;
     close(listener);
     pthread_mutex_lock(&lock);
+
     for (int i = 0; i < CONNECTION_MAX; i++) if (clients[i] >= 0) shutdown(clients[i], SHUT_RDWR);
     while (active) pthread_cond_wait(&empty, &lock);
     pthread_mutex_unlock(&lock); close(root_fd); return 0;

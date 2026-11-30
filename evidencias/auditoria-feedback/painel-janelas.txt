@@ -1,0 +1,45 @@
+MVP2 HTTP/1.1 QoS porta=51099 raiz=/tmp/tmp4gcqh6w_ vazao_max=1000 kbps
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 1000 | Reservada: 0 | Disponivel: 1000 kbps | TCP: 0 | Recusas: 0
+GLOBAL_CORPO(kbps) objetos=0.0 html=0.0 total=0.0 janela=0.000s
+IP              TCP RESP OBJ LIMITE(kbps) RTT_IND(ms) ATRASO_EST(ms) BANDA(kbps) OBJ_REAL(kbps) OBJ(B) HTML(B)
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 1000 | Reservada: 1000 | Disponivel: 0 kbps | TCP: 1 | Recusas: 0
+GLOBAL_CORPO(kbps) objetos=977.3 html=0.0 total=977.3 janela=1.000s
+IP              TCP RESP OBJ LIMITE(kbps) RTT_IND(ms) ATRASO_EST(ms) BANDA(kbps) OBJ_REAL(kbps) OBJ(B) HTML(B)
+127.0.0.1         1    1   1         1000     N/D        N/D         N/D      997.0 122188 0
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 1000 | Reservada: 1000 | Disponivel: 0 kbps | TCP: 1 | Recusas: 0
+GLOBAL_CORPO(kbps) objetos=1008.5 html=0.0 total=1008.5 janela=1.000s
+IP              TCP RESP OBJ LIMITE(kbps) RTT_IND(ms) ATRASO_EST(ms) BANDA(kbps) OBJ_REAL(kbps) OBJ(B) HTML(B)
+127.0.0.1         1    1   1         1000     N/D        N/D         N/D     1008.5 248260 0
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 1000 | Reservada: 1000 | Disponivel: 0 kbps | TCP: 1 | Recusas: 0
+GLOBAL_CORPO(kbps) objetos=982.9 html=0.0 total=982.9 janela=1.000s
+IP              TCP RESP OBJ LIMITE(kbps) RTT_IND(ms) ATRASO_EST(ms) BANDA(kbps) OBJ_REAL(kbps) OBJ(B) HTML(B)
+127.0.0.1         1    1   1         1000     N/D        N/D         N/D      982.9 371140 0
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 1000 | Reservada: 1000 | Disponivel: 0 kbps | TCP: 1 | Recusas: 0
+GLOBAL_CORPO(kbps) objetos=1002.8 html=0.0 total=1002.8 janela=1.000s
+IP              TCP RESP OBJ LIMITE(kbps) RTT_IND(ms) ATRASO_EST(ms) BANDA(kbps) OBJ_REAL(kbps) OBJ(B) HTML(B)
+127.0.0.1         1    1   1         1000     N/D        N/D         N/D     1002.8 496520 0
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 1000 | Reservada: 1000 | Disponivel: 0 kbps | TCP: 1 | Recusas: 0
+GLOBAL_CORPO(kbps) objetos=1002.9 html=0.0 total=1002.9 janela=1.000s
+IP              TCP RESP OBJ LIMITE(kbps) RTT_IND(ms) ATRASO_EST(ms) BANDA(kbps) OBJ_REAL(kbps) OBJ(B) HTML(B)
+127.0.0.1         1    1   1         1000     N/D        N/D         N/D     1002.9 621900 0
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 1000 | Reservada: 1000 | Disponivel: 0 kbps | TCP: 1 | Recusas: 0
+GLOBAL_CORPO(kbps) objetos=982.9 html=0.0 total=982.9 janela=1.000s
+IP              TCP RESP OBJ LIMITE(kbps) RTT_IND(ms) ATRASO_EST(ms) BANDA(kbps) OBJ_REAL(kbps) OBJ(B) HTML(B)
+127.0.0.1         1    1   1         1000     N/D        N/D         N/D      982.9 744780 0
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 1000 | Reservada: 1000 | Disponivel: 0 kbps | TCP: 1 | Recusas: 0
+GLOBAL_CORPO(kbps) objetos=1008.5 html=0.0 total=1008.5 janela=1.000s
+IP              TCP RESP OBJ LIMITE(kbps) RTT_IND(ms) ATRASO_EST(ms) BANDA(kbps) OBJ_REAL(kbps) OBJ(B) HTML(B)
+127.0.0.1         1    1   1         1000     N/D        N/D         N/D     1008.5 870852 0
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 1000 | Reservada: 1000 | Disponivel: 0 kbps | TCP: 1 | Recusas: 0
+GLOBAL_CORPO(kbps) objetos=982.9 html=0.0 total=982.9 janela=1.000s
+IP              TCP RESP OBJ LIMITE(kbps) RTT_IND(ms) ATRASO_EST(ms) BANDA(kbps) OBJ_REAL(kbps) OBJ(B) HTML(B)
+127.0.0.1         1    1   1         1000     N/D        N/D         N/D      982.9 993732 0

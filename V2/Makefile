@@ -3,8 +3,8 @@ CFLAGS = -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror
 LDLIBS = -pthread
 .PHONY: all run teste fixtures clean
 all: server
-server: src/server.c
-	$(CC) $(CFLAGS) $< -o $@ $(LDLIBS)
+server: src/server.c src/http.c src/http.h
+	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@ $(LDLIBS)
 fixtures:
 	python3 tools/generate_images.py
 # vazao maxima de 5000 kbps so pra testar

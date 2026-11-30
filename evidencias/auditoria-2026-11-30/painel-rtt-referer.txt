@@ -1,0 +1,8 @@
+MVP2 HTTP/1.1 QoS porta=34105 raiz=/tmp/tmp216vbah6 vazao_max=48000 kbps
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 48000 | Reservada: 0 | Disponivel: 48000 kbps | TCP: 0 | Recusas: 0
+IP              TCP RESP OBJ LIMITE(kbps) RTT(ms) ATRASO(ms) BANDA(kbps) REAL(kbps) OBJ(B) HTML(B)
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 48000 | Reservada: 24000 | Disponivel: 24000 kbps | TCP: 2 | Recusas: 0
+IP              TCP RESP OBJ LIMITE(kbps) RTT(ms) ATRASO(ms) BANDA(kbps) REAL(kbps) OBJ(B) HTML(B)
+127.0.0.1         2    1   1        24000 121.958     60.979         N/D    19448.5 2383872 532

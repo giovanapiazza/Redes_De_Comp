@@ -22,7 +22,8 @@ port_socket.bind(('127.0.0.1', 0))
 PORT = port_socket.getsockname()[1]
 port_socket.close()
 log = (OUT / 'server.log').open('w')
-server = subprocess.Popen([str(ROOT / 'server'), str(PORT), str(ROOT / 'www')], stdout=log, stderr=log)
+binary = Path(os.environ.get('SERVER_BINARY', ROOT / 'server')).resolve()
+server = subprocess.Popen([str(binary), str(PORT), str(ROOT / 'www')], stdout=log, stderr=log)
 
 
 def connect():
@@ -258,10 +259,10 @@ try:
     ]
     for name, data, expected in cases:
         check(name, lambda data=data, expected=expected: equals(raw(data)[0], expected))
-    symlink = ROOT / 'www/link-externo-test'
+    symlink = ROOT / 'www' / f'link-externo-test-{os.getpid()}'
     try:
         symlink.symlink_to('/etc/passwd')
-        check('Bloqueio de link simbolico', lambda: equals(raw(request_bytes('/link-externo-test'))[0], 403))
+        check('Bloqueio de link simbolico', lambda: equals(raw(request_bytes('/' + symlink.name))[0], 403))
     finally:
         symlink.unlink(missing_ok=True)
     check('Limite de requisicoes por conexao', limit_requests)

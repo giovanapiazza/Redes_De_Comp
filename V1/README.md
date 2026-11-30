@@ -24,13 +24,15 @@ make test
 ```
 
 A suíte inicia seu próprio servidor. Não é necessário mantê-lo aberto.
-A geração das imagens deve ser feita antes dos testes. Os arquivos BMP e o
+`make test` gera as imagens antes de executar os testes. Os arquivos BMP e o
 executável são gerados localmente e não precisam ser versionados.
 
 ## Autoria
 
-Este projeto foi desenvolvido integralmente pela equipe, sem ajuda não
-autorizada de alunos não membros do projeto no processo de codificação.
+A revisão com OpenAI Codex ajustou propagação de falhas de escrita, parada
+entre threads, logs, MIME de `.htm`, geração atômica das imagens e suíte
+de testes. O [suplemento técnico](../documentos/revisao-validacao.md) registra
+as alterações e evidências.
 
 ## Limitações e referências
 

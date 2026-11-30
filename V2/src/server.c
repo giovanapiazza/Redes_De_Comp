@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "http.h"
 #include <arpa/inet.h>
 #include <ctype.h>
 #include <errno.h>
@@ -8,6 +9,7 @@
 #include <pthread.h>
 #include <signal.h>
 #include <stdint.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,20 +19,26 @@
 #include <unistd.h>
 
 #define HEADER_MAX 16384
-#define PATH_MAX_LOCAL 4096
 #define CONNECTION_MAX 128
 #define REQUEST_MAX 100
 #define TIMEOUT_MS 10000
 #define TAXA_PADRAO 1000   
 #define MAX_TAXAS 100      
-#define TAM_BLOCO 8192     
-static volatile sig_atomic_t stopping = 0;
+#define TAM_BLOCO 8192
+#define NAV_MAX 8
+#define REF_MAX 12
+#define REF_PATH 512
+#define NAV_NS INT64_C(30000000000)
+_Static_assert(ATOMIC_INT_LOCK_FREE == 2, "flag de parada precisa ser lock-free");
+static atomic_int stopping;
 static int root_fd;
+static long request_max = REQUEST_MAX;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t empty = PTHREAD_COND_INITIALIZER;
+static pthread_cond_t turno = PTHREAD_COND_INITIALIZER;
 static int clients[CONNECTION_MAX];
 static int active = 0;
-typedef struct { int fd, slot, ip_idx; char ip[INET_ADDRSTRLEN]; } Client;
+typedef struct { int fd, slot, ip_idx; uint64_t id; char ip[INET_ADDRSTRLEN]; } Client;
 
 typedef struct { char ip[INET_ADDRSTRLEN]; long kbps; } Taxa;
 static Taxa taxas[MAX_TAXAS];
@@ -38,65 +46,33 @@ static int n_taxas = 0;
 
 
 typedef struct {
-    char ip[INET_ADDRSTRLEN];
-    int conexoes;              // quantas conexoes abertas desse ip agora
-    long taxa;                 // taxa TOTAL do ip em kbps, dividida entre as conexoes
-    int64_t t_html;            // hora (ms) que pediu o html, 0 = ainda nao pediu
-    unsigned long long tam_html; // tamanho do html enviado (pra estimar a banda)
-    double rtt;                // rtt estimado em ms (-1 = nao tem ainda)
-    double banda;              // banda estimada do cliente em kbps
-    unsigned long long bytes_amostra;
-    int64_t t_amostra;
-    double taxa_real;          // vazao agregada do IP na ultima janela do painel (kbps)
-    unsigned long long bytes;  // total de bytes que mandamos pra ele
-} InfoIP;
-static InfoIP ips[CONNECTION_MAX];
-static long vazao_max = 0;    // parametro da linha de comando (kbps)
-static long vazao_usada = 0;  // soma das taxas dos ips admitidos
-typedef struct { char method[16], target[PATH_MAX_LOCAL]; int close, head; } Request;
+    uint64_t conexao;
+    int64_t recebido;
+    size_t total;
+    char pagina[REF_PATH], host[256];
+    char objetos[REF_MAX][REF_PATH];
+} Navegacao;
 
+typedef struct {
+    char ip[INET_ADDRSTRLEN];
+    int conexoes, respostas, objetos;
+    long taxa;
+    int64_t proximo_envio, t_amostra, t_rtt, t_banda;
+    uint64_t senha, vez;
+    double rtt, banda;
+    uint64_t bytes, bytes_amostra, bytes_html;
+    Navegacao paginas[NAV_MAX];
+} InfoIP;
+
+static InfoIP ips[CONNECTION_MAX];
+static long vazao_max, vazao_usada;
+static uint64_t recusas, enviados_objetos, enviados_html;
 static void stop_signal(int sig) { (void)sig; stopping = 1; }
-static int64_t now_ms(void) {
+static int64_t now_ns(void) {
     struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
-    return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+    return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec;
 }
-static int send_all(int fd, const void *data, size_t size) {
-    const char *p = data;
-    while (size) {
-        ssize_t n = send(fd, p, size, MSG_NOSIGNAL);
-        if (n < 0 && errno == EINTR) continue;
-        if (n <= 0) return -1;
-        p += n; size -= (size_t)n;
-    }
-    return 0;
-}
-static const char *reason(int status) {
-    switch (status) {
-        case 200: return "OK"; case 400: return "Bad Request";
-        case 403: return "Forbidden"; case 404: return "Not Found";
-        case 405: return "Method Not Allowed"; case 408: return "Request Timeout";
-        case 414: return "URI Too Long"; case 417: return "Expectation Failed";
-        case 431: return "Request Header Fields Too Large";
-        case 500: return "Internal Server Error"; case 501: return "Not Implemented";
-        case 503: return "Service Unavailable"; case 505: return "HTTP Version Not Supported";
-        default: return "Error";
-    }
-}
-static int header(int fd, int status, const char *mime, uint64_t size, int close_it) {
-    char buf[1024], date[80]; time_t t = time(NULL); struct tm tm;
-    gmtime_r(&t, &tm); strftime(date, sizeof date, "%a, %d %b %Y %H:%M:%S GMT", &tm);
-    int n = snprintf(buf, sizeof buf,
-        "HTTP/1.1 %d %s\r\nDate: %s\r\nServer: Redes-MVP2\r\n"
-        "Content-Type: %s\r\nContent-Length: %llu\r\nConnection: %s\r\n%s\r\n",
-        status, reason(status), date, mime, (unsigned long long)size,
-        close_it ? "close" : "keep-alive", status == 405 ? "Allow: GET, HEAD\r\n" : "");
-    return send_all(fd, buf, (size_t)n);
-}
-static void error_response(int fd, int status, int close_it, int head) {
-    char body[160]; int n = snprintf(body, sizeof body, "%d %s\n", status, reason(status));
-    if (header(fd, status, "text/plain; charset=utf-8", (uint64_t)n, close_it) == 0 && !head)
-        (void)send_all(fd, body, (size_t)n);
-}
+static int64_t now_ms(void) { return now_ns() / 1000000; }
 static int read_header(int fd, char *buf, size_t *used, size_t *length) {
     int64_t deadline = now_ms() + TIMEOUT_MS;
     for (;;) {
@@ -116,110 +92,6 @@ static int read_header(int fd, char *buf, size_t *used, size_t *length) {
         if (n <= 0) return 0;
         *used += (size_t)n;
     }
-}
-static int token_char(unsigned char c) {
-    return isalnum(c) || strchr("!#$%&'*+-.^_`|~", c) != NULL;
-}
-static int contains_close(char *value) {
-    char *save = NULL;
-    for (char *p = strtok_r(value, ",", &save); p; p = strtok_r(NULL, ",", &save)) {
-        while (*p == ' ' || *p == '\t') p++;
-        char *end = p + strlen(p);
-        while (end > p && (end[-1] == ' ' || end[-1] == '\t')) *--end = 0;
-        if (!strcasecmp(p, "close")) return 1;
-    }
-    return 0;
-}
-static int parse_request(char *buf, size_t len, Request *r) {
-    memset(r, 0, sizeof *r);
-    if (memchr(buf, 0, len)) return 400;
-    char *line_end = strstr(buf, "\r\n");
-    if (!line_end) return 400;
-    *line_end = 0;
-    char *space = strchr(buf, ' ');
-    if (!space) return 400;
-    *space++ = 0;
-    char *version = strchr(space, ' ');
-    if (!version) return 400;
-    *version++ = 0;
-    if (strchr(version, ' ') || strchr(version, '\t')) return 400;
-    if (strcmp(version, "HTTP/1.1")) return 505;
-    size_t method_len = strlen(buf), target_len = strlen(space);
-    if (!method_len || method_len >= sizeof r->method) return 400;
-    for (size_t i = 0; i < method_len; i++) if (!token_char((unsigned char)buf[i])) return 400;
-    if (target_len >= sizeof r->target) return 414;
-    if (!target_len || space[0] != '/') return 400;
-    for (size_t i = 0; i < target_len; i++)
-        if ((unsigned char)space[i] <= 32 || (unsigned char)space[i] == 127) return 400;
-    strcpy(r->method, buf); strcpy(r->target, space);
-    r->head = !strcmp(r->method, "HEAD");
-    int hosts = 0, lengths = 0, te = 0, expect = 0, body = 0;
-    char *p = line_end + 2;
-    while (*p) {
-        char *end = strstr(p, "\r\n"); if (!end) return 400;
-        *end = 0; if (!*p) break;
-        char *colon = strchr(p, ':'); if (!colon || colon == p) return 400;
-        for (char *q = p; q < colon; q++) if (!token_char((unsigned char)*q)) return 400;
-        *colon++ = 0;
-        while (*colon == ' ' || *colon == '\t') colon++;
-        char *tail = colon + strlen(colon);
-        while (tail > colon && (tail[-1] == ' ' || tail[-1] == '\t')) *--tail = 0;
-        for (char *q = colon; *q; q++)
-            if (((unsigned char)*q < 32 && *q != '\t') || (unsigned char)*q == 127) return 400;
-        if (!strcasecmp(p, "Host")) { hosts++; if (!*colon || strpbrk(colon, " \t,/")) return 400; }
-        if (!strcasecmp(p, "Connection")) r->close |= contains_close(colon);
-        if (!strcasecmp(p, "Transfer-Encoding")) te = 1;
-        if (!strcasecmp(p, "Expect")) expect = 1;
-        if (!strcasecmp(p, "Content-Length")) {
-            lengths++; if (!*colon) return 400;
-            for (char *q = colon; *q; q++) { if (!isdigit((unsigned char)*q)) return 400; if (*q != '0') body = 1; }
-        }
-        p = end + 2;
-    }
-    if (hosts != 1 || lengths > 1 || (te && lengths)) return 400;
-    if (te) return 501;
-    if (expect) return 417;
-    if (strcmp(r->method, "GET") && !r->head) return 405;
-    if (body) return 400;
-    return 200;
-}
-static int hex(char c) {
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-    return -1;
-}
-static int open_resource(const char *target, int *status, char *path) {
-    size_t j = 0;
-    for (size_t i = 1; target[i] && target[i] != '?'; i++) {
-        unsigned char c = (unsigned char)target[i];
-        if (c == '%') {
-            if (!target[i+1] || !target[i+2]) { *status = 400; return -1; }
-            int a = hex(target[i+1]), b = hex(target[i+2]);
-            if (a < 0 || b < 0) { *status = 400; return -1; }
-            c = (unsigned char)(16*a+b); i += 2;
-        }
-        if (c <= 32 || c == 127 || c == '\\' || c == '#') { *status = 400; return -1; }
-        if (j + 12 >= PATH_MAX_LOCAL) { *status = 414; return -1; }
-        path[j++] = (char)c;
-    }
-    if (j == 0 || path[j-1] == '/') { memcpy(path+j, "index.html", 10); j += 10; }
-    path[j] = 0;
-    char copy[PATH_MAX_LOCAL]; strcpy(copy, path);
-    char *save = NULL, *part = strtok_r(copy, "/", &save);
-    int fd = dup(root_fd);
-    if (fd < 0) { *status = 500; return -1; }
-    while (part) {
-        if (!strcmp(part, "..") || !strcmp(part, ".")) { close(fd); *status = 403; return -1; }
-        char *next = strtok_r(NULL, "/", &save);
-        int nfd = openat(fd, part, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK | (next ? O_DIRECTORY : 0));
-        int err = errno; close(fd);
-        if (nfd < 0) { *status = (err == ENOENT ? 404 : err == EMFILE || err == ENFILE ? 500 : 403); return -1; }
-        fd = nfd; part = next;
-    }
-    struct stat st;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode)) { close(fd); *status = 403; return -1; }
-    return fd;
 }
 static int numero_positivo(const char *texto, long *valor) {
     if (!texto || !*texto) return 0;
@@ -265,132 +137,373 @@ static int acha_ip(const char *ip) {
     int livre = -1;
     for (int i = 0; i < CONNECTION_MAX; i++) {
         if (strcmp(ips[i].ip, ip) == 0) return i;
-        if (livre < 0 && (ips[i].ip[0] == 0 || ips[i].conexoes == 0)) livre = i;
+        if (!ips[i].conexoes &&
+            (livre < 0 || ips[i].t_amostra < ips[livre].t_amostra)) livre = i;
     }
     if (livre >= 0) {
         memset(&ips[livre], 0, sizeof ips[livre]);
         strcpy(ips[livre].ip, ip);
-        ips[livre].rtt = -1;
+        ips[livre].taxa = busca_taxa(ip);
+        ips[livre].t_amostra = now_ns();
     }
     return livre;
 }
-static void *painel(void *arg) {
-    (void)arg;
+static int admite(InfoIP *ip, int objeto) {
+    pthread_mutex_lock(&lock);
+    int aceito = ip->respostas || ip->taxa <= vazao_max - vazao_usada;
+    if (aceito) {
+        if (ip->respostas++ == 0) vazao_usada += ip->taxa;
+        ip->objetos += objeto;
+    } else recusas++;
+    pthread_mutex_unlock(&lock);
+    return aceito;
+}
+
+static void conclui(InfoIP *ip, int objeto, uint64_t bytes, int64_t tempo) {
+    pthread_mutex_lock(&lock);
+    if (objeto && tempo > 0 && bytes) {
+        ip->banda = bytes * 8e6 / tempo;
+        ip->t_banda = now_ns();
+    }
+    ip->objetos -= objeto;
+    if (--ip->respostas == 0) vazao_usada -= ip->taxa;
+    pthread_mutex_unlock(&lock);
+}
+
+static ssize_t envia_objeto(Client *c, const char *data, size_t size) {
+    InfoIP *ip = &ips[c->ip_idx];
+
+    uint64_t quantum = (uint64_t)ip->taxa * 20 / 8;
+    if (size > quantum) size = (size_t)quantum;
     while (!stopping) {
         pthread_mutex_lock(&lock);
-        printf("\033[2J\033[H"); // limpa a tela (codigo ANSI, achei no stackoverflow)
-        printf("===== Servidor HTTP com QoS (V2) =====\n");
-        printf("vazao usada: %ld / %ld kbps   conexoes ativas: %d\n\n", vazao_usada, vazao_max, active);
-        printf("%-15s %4s %10s %10s %9s %11s %12s %11s %10s\n",
-               "IP", "CON", "TAXA_IP", "TAXA/CON", "RTT(ms)", "ATRASO(ms)", "BANDA(kbps)", "REAL(kbps)", "ENVIADO");
+
+        uint64_t minha_vez = ip->senha++;
+        while (!stopping && minha_vez != ip->vez) pthread_cond_wait(&turno, &lock);
+        if (stopping) { pthread_mutex_unlock(&lock); return -1; }
+        int64_t agora = now_ns(), prazo = ip->proximo_envio;
+        while (!stopping && agora < prazo) {
+            pthread_mutex_unlock(&lock);
+            struct timespec t = {prazo / 1000000000, prazo % 1000000000};
+            clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &t, NULL);
+            pthread_mutex_lock(&lock);
+            agora = now_ns();
+        }
+
+        ssize_t n = stopping ? -1 : send(c->fd, data, size, MSG_NOSIGNAL | MSG_DONTWAIT);
+        int erro = stopping ? ECANCELED : errno;
+        if (n > 0) {
+            ip->proximo_envio = agora + ((int64_t)n * 8000000 + ip->taxa - 1) / ip->taxa;
+            ip->bytes += (uint64_t)n;
+            enviados_objetos += (uint64_t)n;
+        }
+        ip->vez++;
+        if (ip->vez != ip->senha) pthread_cond_broadcast(&turno);
+        pthread_mutex_unlock(&lock);
+        if (n >= 0) return n;
+        if (erro == EINTR) continue;
+        if (erro != EAGAIN && erro != EWOULDBLOCK) return -1;
+        struct pollfd socket = {c->fd, POLLOUT, 0};
+        int pronto = poll(&socket, 1, TIMEOUT_MS);
+        if (pronto < 0 && errno == EINTR) continue;
+        if (pronto <= 0 || socket.revents & (POLLERR | POLLHUP | POLLNVAL)) return -1;
+    }
+    return -1;
+}
+
+static void *painel(void *arg) {
+    (void)arg;
+    uint64_t objetos_anteriores = 0, html_anterior = 0;
+    int64_t ultima_amostra = now_ns();
+    while (!stopping) {
+        struct Linha {
+            char ip[INET_ADDRSTRLEN];
+            int con, respostas, objetos;
+            long taxa;
+            double rtt, banda, real;
+            uint64_t bytes, html;
+        } linhas[CONNECTION_MAX];
+        int total = 0;
+        pthread_mutex_lock(&lock);
+        int64_t agora = now_ns();
+        int64_t janela = agora - ultima_amostra;
+        double real_objetos = janela > 0 ? (enviados_objetos - objetos_anteriores) * 8e6 / janela : 0;
+        double real_html = janela > 0 ? (enviados_html - html_anterior) * 8e6 / janela : 0;
+        ultima_amostra = agora;
+        objetos_anteriores = enviados_objetos;
+        html_anterior = enviados_html;
+        long usada = vazao_usada;
+        int sockets = active;
+        uint64_t negadas = recusas;
         for (int i = 0; i < CONNECTION_MAX; i++) {
-            if (ips[i].ip[0] == 0 || ips[i].conexoes == 0) continue; // so mostra quem ta sendo atendido
-            int64_t instante = now_ms(), intervalo = instante - ips[i].t_amostra;
-            if (intervalo > 0) {
-                ips[i].taxa_real = (ips[i].bytes - ips[i].bytes_amostra) * 8.0 / intervalo;
-                ips[i].bytes_amostra = ips[i].bytes; ips[i].t_amostra = instante;
-            }
-            printf("%-15s %4d %10ld %10.2f ", ips[i].ip, ips[i].conexoes, ips[i].taxa, (double)ips[i].taxa / ips[i].conexoes);
-            if (ips[i].rtt < 0) printf("%9s %11s %12s ", "-", "-", "-");
-            else printf("%9.1f %11.1f %12.1f ", ips[i].rtt, ips[i].rtt / 2, ips[i].banda);
-            printf("%11.1f %8lluKB\n", ips[i].taxa_real, ips[i].bytes / 1024);
+            InfoIP *ip = &ips[i];
+            if (!ip->ip[0]) continue;
+            int64_t intervalo = agora - ip->t_amostra;
+            uint64_t delta = ip->bytes - ip->bytes_amostra;
+            double real = intervalo > 0 ? delta * 8e6 / intervalo : 0;
+            ip->bytes_amostra = ip->bytes;
+            ip->t_amostra = agora;
+            if (!ip->respostas && !delta) continue;
+            struct Linha *linha = &linhas[total++];
+            *linha = (struct Linha){.con = ip->conexoes, .respostas = ip->respostas,
+                .objetos = ip->objetos, .taxa = ip->taxa, .banda = agora - ip->t_banda <= NAV_NS ? ip->banda : 0, .real = real,
+                .rtt = ip->t_rtt && agora - ip->t_rtt <= NAV_NS ? ip->rtt : -1,
+                .bytes = ip->bytes, .html = ip->bytes_html};
+            strcpy(linha->ip, ip->ip);
+        }
+        pthread_mutex_unlock(&lock);
+        if (isatty(STDOUT_FILENO)) printf("\033[2J\033[H");
+        printf("===== Servidor HTTP com QoS (V2) =====\n");
+        printf("Capacidade: %ld | Reservada: %ld | Disponivel: %ld kbps | TCP: %d | Recusas: %llu\n",
+               vazao_max, usada, vazao_max - usada, sockets, (unsigned long long)negadas);
+        printf("GLOBAL_CORPO(kbps) objetos=%.1f html=%.1f total=%.1f janela=%.3fs\n",
+               real_objetos, real_html, real_objetos + real_html, janela / 1e9);
+        puts("IP              TCP RESP OBJ LIMITE(kbps) RTT_IND(ms) ATRASO_EST(ms) BANDA(kbps) OBJ_REAL(kbps) OBJ(B) HTML(B)");
+        for (int i = 0; i < total; i++) {
+            struct Linha *r = &linhas[i];
+            printf("%-15s %3d %4d %3d %12ld ", r->ip, r->con, r->respostas, r->objetos, r->taxa);
+            if (r->rtt < 0) printf("%7s %10s ", "N/D", "N/D");
+            else printf("%7.3f %10.3f ", r->rtt, r->rtt / 2);
+            if (r->banda <= 0) printf("%11s ", "N/D");
+            else printf("%11.1f ", r->banda);
+            printf("%10.1f %llu %llu\n", r->real, (unsigned long long)r->bytes,
+                   (unsigned long long)r->html);
         }
         fflush(stdout);
-        pthread_mutex_unlock(&lock);
         sleep(1);
     }
     return NULL;
 }
-static const char *mime(const char *path) {
-    const char *ext = strrchr(path, '.'); if (!ext) return "application/octet-stream";
-    if (!strcasecmp(ext, ".html")) return "text/html; charset=utf-8";
-    if (!strcasecmp(ext, ".css")) return "text/css; charset=utf-8";
-    if (!strcasecmp(ext, ".js")) return "text/javascript; charset=utf-8";
-    if (!strcasecmp(ext, ".txt")) return "text/plain; charset=utf-8";
-    if (!strcasecmp(ext, ".png")) return "image/png";
-    if (!strcasecmp(ext, ".jpg") || !strcasecmp(ext, ".jpeg")) return "image/jpeg";
-    if (!strcasecmp(ext, ".bmp")) return "image/bmp";
-    return "application/octet-stream";
+static int caminho_referencia(const char *url, const char *pagina,
+                              const char *host, char *destino) {
+    char alvo[PATH_MAX_LOCAL], caminho[PATH_MAX_LOCAL];
+    if (!strncasecmp(url, "http://", 7)) url += 7;
+    else if (!strncmp(url, "//", 2)) url += 2;
+    else {
+        if (!*url || *url == '#' || *url == '?' || strchr(url, ':')) return 0;
+        int n = *url == '/' ? snprintf(alvo, sizeof alvo, "%s", url) :
+            snprintf(alvo, sizeof alvo, "/%.*s%s",
+                strrchr(pagina, '/') ? (int)(strrchr(pagina, '/') - pagina + 1) : 0,
+                pagina, url);
+        if (n < 0 || (size_t)n >= sizeof alvo) return 0;
+        goto normaliza;
+    }
+    const char *barra = strchr(url, '/');
+    size_t tamanho = barra ? (size_t)(barra - url) : strlen(url);
+    if (tamanho != strlen(host) || strncasecmp(url, host, tamanho)) return 0;
+    int n = snprintf(alvo, sizeof alvo, "%s", barra ? barra : "/");
+    if (n < 0 || (size_t)n >= sizeof alvo) return 0;
+
+normaliza:;
+    char *fragmento = strchr(alvo, '#');
+    if (fragmento) *fragmento = 0;
+    int status = 200;
+    if (resource_path(alvo, &status, caminho) < 0) return 0;
+
+    char *saida = caminho;
+    for (const char *p = caminho; *p; p++)
+        if (*p != '/' || (saida != caminho && saida[-1] != '/')) *saida++ = *p;
+    *saida = 0;
+    if (strlen(caminho) >= REF_PATH) return 0;
+    strcpy(destino, caminho);
+    return 1;
 }
+
+static void le_referencias(int fd, const Request *r, Navegacao *nav) {
+    char html[65537];
+    ssize_t n = pread(fd, html, sizeof html - 1, 0);
+    if (n <= 0) return;
+    html[n] = 0;
+    const char *p = html;
+    while ((p = strchr(p, '<')) && nav->total < REF_MAX) {
+        if (!strncmp(p, "<!--", 4)) {
+            p = strstr(p + 4, "-->");
+            if (!p) break;
+            p += 3;
+            continue;
+        }
+        const char *tag = ++p;
+        while (isalnum((unsigned char)*p)) p++;
+        size_t len = (size_t)(p - tag);
+        const char *atributo = NULL;
+        if (len == 4 && !strncasecmp(tag, "link", len)) atributo = "href";
+        if ((len == 3 && !strncasecmp(tag, "img", len)) ||
+            (len == 5 && (!strncasecmp(tag, "audio", len) || !strncasecmp(tag, "video", len))) ||
+            (len == 6 && (!strncasecmp(tag, "source", len) || !strncasecmp(tag, "iframe", len) ||
+                          !strncasecmp(tag, "script", len)))) atributo = "src";
+        if (*p && !isspace((unsigned char)*p) && *p != '/' && *p != '>') atributo = NULL;
+        int bruto = (len == 6 && !strncasecmp(tag, "script", len)) ||
+                    (len == 5 && !strncasecmp(tag, "style", len));
+        while (*p && *p != '>' && *p != '<' && nav->total < REF_MAX) {
+            if (isspace((unsigned char)*p) || *p == '/') { p++; continue; }
+            const char *nome = p;
+            while (*p && !isspace((unsigned char)*p) && !strchr("=<>", *p)) p++;
+            size_t tamanho = (size_t)(p - nome);
+            while (isspace((unsigned char)*p)) p++;
+            if (*p != '=') continue;
+            p++;
+            while (isspace((unsigned char)*p)) p++;
+            char aspas = (*p == '\'' || *p == '"') ? *p++ : 0;
+            const char *url = p;
+            while (*p && (aspas ? *p != aspas : !isspace((unsigned char)*p) && !strchr("<>", *p))) p++;
+            size_t bytes = (size_t)(p - url);
+            if (aspas && *p == aspas) p++;
+            if (atributo && tamanho == strlen(atributo) && !strncasecmp(nome, atributo, tamanho) &&
+                bytes && bytes < REF_PATH) {
+                char valor[REF_PATH];
+                memcpy(valor, url, bytes);
+                valor[bytes] = 0;
+                if (caminho_referencia(valor, nav->pagina, r->host, nav->objetos[nav->total]))
+                    nav->total++;
+            }
+        }
+        if (bruto && *p == '>') {
+            p = strcasestr(p + 1, len == 6 ? "</script" : "</style");
+            if (!p) break;
+            p++;
+        }
+    }
+}
+
+static int objeto_da_pagina(const Navegacao *nav, const char *objeto) {
+    for (size_t i = 0; i < nav->total; i++)
+        if (!strcmp(nav->objetos[i], objeto)) return 1;
+    return 0;
+}
+
+static void correlaciona(Client *c, const Request *r, int fd, int html, int64_t recebido) {
+    InfoIP *ip = &ips[c->ip_idx];
+    char caminho[REF_PATH], referer[REF_PATH];
+    int local = caminho_referencia(r->target, "", r->host, caminho);
+    if (!local) return;
+    int tem_referer = r->referer[0] != 0;
+    int ref_local = tem_referer && caminho_referencia(r->referer, "", r->host, referer);
+    Navegacao nova = {.conexao = c->id, .recebido = recebido};
+    if (html) {
+        strcpy(nova.pagina, caminho);
+        strcpy(nova.host, r->host);
+        le_referencias(fd, r, &nova);
+    }
+
+    pthread_mutex_lock(&lock);
+    Navegacao *mesma = NULL, *unica = NULL, *antiga = &ip->paginas[0];
+    int candidatas = 0;
+    for (int i = 0; i < NAV_MAX; i++) {
+        Navegacao *nav = &ip->paginas[i];
+        if (nav->recebido < antiga->recebido) antiga = nav;
+        if (nav->conexao == c->id) mesma = nav;
+        if (recebido <= nav->recebido || recebido - nav->recebido > NAV_NS ||
+            strcasecmp(nav->host, r->host) || !objeto_da_pagina(nav, caminho)) continue;
+        if ((!tem_referer && nav->conexao == c->id) ||
+            (ref_local && !strcmp(referer, nav->pagina))) {
+            candidatas++;
+            unica = nav;
+        }
+    }
+    if (candidatas == 1) {
+        if (recebido > ip->t_rtt) {
+            ip->t_rtt = recebido;
+            ip->rtt = (recebido - unica->recebido) / 1e6;
+        }
+        unica->total = 0;
+    }
+    if (html) {
+        *(mesma ? mesma : antiga) = nova;
+        if (recebido > ip->t_rtt) ip->t_rtt = 0;
+    }
+    pthread_mutex_unlock(&lock);
+}
+
+static void fecha_resposta(int fd) {
+    if (shutdown(fd, SHUT_WR) < 0) return;
+    int64_t deadline = now_ms() + 200;
+    char dados[4096];
+    while (!stopping) {
+        int64_t restante = deadline - now_ms();
+        if (restante <= 0) return;
+        struct pollfd entrada = {fd, POLLIN, 0};
+        int pronto = poll(&entrada, 1, (int)restante);
+        if (pronto < 0 && errno == EINTR) continue;
+        if (pronto <= 0) return;
+        ssize_t lidos = recv(fd, dados, sizeof dados, MSG_DONTWAIT);
+        if (lidos < 0 && (errno == EINTR || errno == EAGAIN)) continue;
+        if (lidos <= 0) return;
+    }
+}
+
 static void *serve(void *arg) {
     Client *c = arg; char buffer[HEADER_MAX + 1]; size_t used = 0;
-    for (int count = 1; count <= REQUEST_MAX && !stopping; count++) {
+    for (int count = 1; count <= request_max && !stopping; count++) {
+        int sobreposta = used != 0;
         size_t len = 0; int status = read_header(c->fd, buffer, &used, &len);
         if (status == 0) break;
         if (status != 200) { error_response(c->fd, status, 1, 0); break; }
+        int64_t recebido = now_ns();
         char request_buf[HEADER_MAX + 1]; memcpy(request_buf, buffer, len); request_buf[len] = 0;
         memmove(buffer, buffer+len, used-len); used -= len;
         Request r; status = parse_request(request_buf, len, &r);
         if (status != 200) { error_response(c->fd, status, 1, r.head); break; }
-        int close_it = r.close || count == REQUEST_MAX;
-        char path[PATH_MAX_LOCAL]; int file = open_resource(r.target, &status, path);
+        int close_it = r.close || count == request_max;
+        char path[PATH_MAX_LOCAL]; int file = open_resource(root_fd, r.target, &status, path);
         uint64_t bytes = 0; int result = 0;
-        if (file < 0) error_response(c->fd, status, close_it, r.head);
+        if (file < 0) result = error_response(c->fd, status, close_it, r.head);
         else {
             struct stat st;
             if (fstat(file, &st)) { status = 500; error_response(c->fd, status, 1, r.head); close_it = 1; }
             else {
-                // html vai sem limite, o resto (imagens) vai com taxa controlada
-                int eh_html = strncmp(mime(path), "text/html", 9) == 0;
-                int64_t agora = now_ms();
-                pthread_mutex_lock(&lock);
-                if (eh_html) {
-                    ips[c->ip_idx].t_html = agora;
-                    ips[c->ip_idx].tam_html = (unsigned long long)st.st_size;
-                } else if (ips[c->ip_idx].t_html != 0) {
-                    ips[c->ip_idx].rtt = (double)(agora - ips[c->ip_idx].t_html);
-                    if (ips[c->ip_idx].rtt < 1) ips[c->ip_idx].rtt = 1; // no localhost da 0 e divide por zero
-                    // banda ~ tamanho do html / rtt (bits por ms = kbps)
-                    ips[c->ip_idx].banda = ips[c->ip_idx].tam_html * 8.0 / ips[c->ip_idx].rtt;
-                    ips[c->ip_idx].t_html = 0; // so conta o PRIMEIRO objeto
-                }
-                pthread_mutex_unlock(&lock);
-
-                result = header(c->fd, 200, mime(path), (uint64_t)st.st_size, close_it);
-                char chunk[65536]; uint64_t left = (uint64_t)st.st_size;
-                int64_t inicio = now_ms();
-                while (!r.head && result == 0 && left) {
-                    size_t tam = eh_html ? sizeof chunk : TAM_BLOCO;
-                    size_t amount = left < tam ? (size_t)left : tam;
-                    ssize_t n = read(file, chunk, amount);
-                    if (n < 0 && errno == EINTR) continue;
-                    if (n <= 0) { result = -1; break; }
-                    result = send_all(c->fd, chunk, (size_t)n);
-                    if (!result) { bytes += (uint64_t)n; left -= (uint64_t)n; }
-                    if (!result && !eh_html) {
-                        pthread_mutex_lock(&lock);
-                        double taxa_con = (double)ips[c->ip_idx].taxa / ips[c->ip_idx].conexoes;
-                        ips[c->ip_idx].bytes += (unsigned long long)n;
-                        pthread_mutex_unlock(&lock);
-                        double segundos = (double)n * 8.0 / (taxa_con * 1000.0);
-                        struct timespec espera = {(time_t)segundos,
-                            (long)((segundos - (time_t)segundos) * 1000000000.0)};
-                        while (!stopping && (espera.tv_sec || espera.tv_nsec)) {
-                            struct timespec fatia = {0, 100000000};
-                            if (espera.tv_sec == 0 && espera.tv_nsec < fatia.tv_nsec) fatia = espera;
-                            struct timespec resto = fatia;
-                            while (nanosleep(&resto, &resto) && errno == EINTR && !stopping) {}
-                            espera.tv_nsec -= fatia.tv_nsec;
-                            if (espera.tv_nsec < 0) { espera.tv_sec--; espera.tv_nsec += 1000000000; }
+                const char *tipo = mime(path);
+                int html = !strncmp(tipo, "text/html", 9);
+                int objeto = !html && !r.head && st.st_size > 0;
+                InfoIP *ip = &ips[c->ip_idx];
+                if (!admite(ip, objeto)) {
+                    status = 503;
+                    close_it = 1;
+                    result = error_response(c->fd, status, close_it, r.head);
+                } else {
+                    if (!r.head && (html || !sobreposta)) correlaciona(c, &r, file, html, recebido);
+                    int64_t inicio = now_ns();
+                    result = header(c->fd, 200, tipo, (uint64_t)st.st_size, close_it);
+                    char chunk[TAM_BLOCO];
+                    uint64_t left = (uint64_t)st.st_size;
+                    while (!r.head && result == 0 && left) {
+                        size_t amount = left < sizeof chunk ? (size_t)left : sizeof chunk;
+                        ssize_t n = read(file, chunk, amount);
+                        if (n < 0 && errno == EINTR) continue;
+                        if (n <= 0) { result = -1; break; }
+                        size_t pos = 0;
+                        while (pos < (size_t)n) {
+                            ssize_t enviados = objeto ? envia_objeto(c, chunk + pos, (size_t)n - pos)
+                                : send(c->fd, chunk + pos, (size_t)n - pos, MSG_NOSIGNAL);
+                            if (!objeto && enviados < 0 && errno == EINTR) continue;
+                            if (enviados <= 0) { result = -1; break; }
+                            if (html) {
+                                pthread_mutex_lock(&lock);
+                                ip->bytes_html += (uint64_t)enviados;
+                                enviados_html += (uint64_t)enviados;
+                                pthread_mutex_unlock(&lock);
+                            }
+                            pos += (size_t)enviados;
+                            bytes += (uint64_t)enviados;
+                            left -= (uint64_t)enviados;
                         }
                     }
+                    conclui(ip, objeto, bytes, result == 0 ? now_ns() - inicio : 0);
                 }
-                (void)inicio;
             }
             close(file);
         }
         // log foi pro stderr, o stdout agora eh do painel. pra salvar: ./server ... 2> server.log
         pthread_mutex_lock(&lock);
+        int active_snapshot = active;
+        pthread_mutex_unlock(&lock);
         fprintf(stderr, "ip=%s socket=%d request=%d method=%s target=%s status=%d bytes=%llu connection=%s active=%d\n",
             c->ip, c->fd, count, r.method, r.target, status, (unsigned long long)bytes,
-            close_it ? "close" : "keep-alive", active);
-        pthread_mutex_unlock(&lock);
+            close_it ? "close" : "keep-alive", active_snapshot);
+        if (close_it && result == 0) fecha_resposta(c->fd);
         if (close_it || result < 0) break;
     }
     pthread_mutex_lock(&lock);
-    // saiu uma conexao desse ip, se era a ultima libera a taxa dele da vazao do servidor
     ips[c->ip_idx].conexoes--;
-    if (ips[c->ip_idx].conexoes == 0) vazao_usada -= ips[c->ip_idx].taxa;
     close(c->fd); clients[c->slot] = -1; active--;
     if (active == 0) pthread_cond_signal(&empty);
     pthread_mutex_unlock(&lock); free(c); return NULL;
@@ -402,6 +515,11 @@ int main(int argc, char **argv) {
     }
     if (!numero_positivo(argv[3], &vazao_max)) { fprintf(stderr, "Vazao invalida\n"); return 1; }
     if (carrega_taxas(argc == 5 ? argv[4] : "taxas.txt", argc == 5)) return 1;
+    const char *teto = getenv("FARC_MAX_REQUESTS");
+    if (teto && !numero_positivo(teto, &request_max)) {
+        fprintf(stderr, "FARC_MAX_REQUESTS invalido\n");
+        return 1;
+    }
     char *end; errno = 0; long port = strtol(argv[1], &end, 10);
     if (errno || !*argv[1] || *end || port < 1 || port > 65535) { fprintf(stderr, "Porta invalida\n"); return 1; }
     root_fd = open(argv[2], O_RDONLY | O_DIRECTORY | O_CLOEXEC);
@@ -409,6 +527,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < CONNECTION_MAX; i++) clients[i] = -1;
     struct sigaction sa = {0}; sa.sa_handler = stop_signal; sigemptyset(&sa.sa_mask);
     sigaction(SIGINT, &sa, NULL); sigaction(SIGTERM, &sa, NULL); signal(SIGPIPE, SIG_IGN);
+
     int listener = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (listener < 0) { perror("socket"); close(root_fd); return 1; }
     int yes = 1; setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof yes);
@@ -417,9 +536,13 @@ int main(int argc, char **argv) {
         perror("bind/listen"); close(listener); close(root_fd); return 1;
     }
     printf("MVP2 HTTP/1.1 QoS porta=%ld raiz=%s vazao_max=%ld kbps\n", port, argv[2], vazao_max); fflush(stdout);
-    sleep(1); // so pra dar tempo de ler as taxas carregadas antes do painel limpar a tela
     pthread_t thread_painel;
-    pthread_create(&thread_painel, NULL, painel, NULL);
+    int rc_painel = pthread_create(&thread_painel, NULL, painel, NULL);
+    if (rc_painel) {
+        fprintf(stderr, "painel: %s\n", strerror(rc_painel));
+        close(listener); close(root_fd); return 1;
+    }
+    uint64_t proxima_conexao = 0;
     while (!stopping) {
         struct pollfd p = {listener, POLLIN, 0}; int ready = poll(&p, 1, 500);
         if (ready <= 0) { if (ready < 0 && errno != EINTR) break; continue; }
@@ -430,42 +553,34 @@ int main(int argc, char **argv) {
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof timeout);
         char ip[INET_ADDRSTRLEN];
         inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof ip);
-        long taxa = busca_taxa(ip);
         pthread_mutex_lock(&lock);
         int slot = -1;
         for (int i = 0; i < CONNECTION_MAX; i++) if (clients[i] == -1) { slot = i; break; }
-        int idx = -1, admitido = 0;
-        if (slot >= 0) {
-            idx = acha_ip(ip);
-            if (idx >= 0 && ips[idx].conexoes > 0) admitido = 1;
-            else if (idx >= 0 && vazao_usada + taxa <= vazao_max) {
-                admitido = 1;
-                ips[idx].taxa = taxa;
-                ips[idx].bytes = ips[idx].bytes_amostra = 0;
-                ips[idx].t_amostra = now_ms(); ips[idx].taxa_real = 0;
-                vazao_usada += taxa;
-            }
-        }
-        if (admitido) { clients[slot] = fd; active++; ips[idx].conexoes++; }
+        int idx = slot >= 0 ? acha_ip(ip) : -1;
+        if (idx >= 0) { clients[slot] = fd; active++; ips[idx].conexoes++; }
+        else recusas++;
         pthread_mutex_unlock(&lock);
-        if (!admitido) {
-            fprintf(stderr, "RECUSADO ip=%s taxa=%ld kbps (vazao usada %ld de %ld)\n", ip, taxa, vazao_usada, vazao_max);
+        if (idx < 0) {
             error_response(fd, 503, 1, 0); close(fd); continue;
         }
         Client *c = malloc(sizeof *c);
-        if (c) { c->fd = fd; c->slot = slot; c->ip_idx = idx; strcpy(c->ip, ip); }
+        if (c) { c->fd = fd; c->slot = slot; c->ip_idx = idx; c->id = ++proxima_conexao; strcpy(c->ip, ip); }
         pthread_t thread; int rc = c ? pthread_create(&thread, NULL, serve, c) : ENOMEM;
         if (rc) {
             error_response(fd, 503, 1, 0);
             pthread_mutex_lock(&lock); close(fd); clients[slot] = -1; active--;
-            ips[idx].conexoes--; if (ips[idx].conexoes == 0) vazao_usada -= ips[idx].taxa;
+            ips[idx].conexoes--; recusas++;
             pthread_mutex_unlock(&lock); free(c);
         } else pthread_detach(thread);
     }
+    stopping = 1;
     close(listener);
-    pthread_join(thread_painel, NULL);
     pthread_mutex_lock(&lock);
+
     for (int i = 0; i < CONNECTION_MAX; i++) if (clients[i] >= 0) shutdown(clients[i], SHUT_RDWR);
+    pthread_cond_broadcast(&turno);
     while (active) pthread_cond_wait(&empty, &lock);
-    pthread_mutex_unlock(&lock); close(root_fd); return 0;
+    pthread_mutex_unlock(&lock);
+    pthread_join(thread_painel, NULL);
+    close(root_fd); return 0;
 }

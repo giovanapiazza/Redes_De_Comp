@@ -1,0 +1,15 @@
+MVP2 HTTP/1.1 QoS porta=49961 raiz=/tmp/tmp4gcqh6w_ vazao_max=24000 kbps
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 24000 | Reservada: 0 | Disponivel: 24000 kbps | TCP: 0 | Recusas: 0
+GLOBAL_CORPO(kbps) objetos=0.0 html=0.0 total=0.0 janela=0.000s
+IP              TCP RESP OBJ LIMITE(kbps) RTT_IND(ms) ATRASO_EST(ms) BANDA(kbps) OBJ_REAL(kbps) OBJ(B) HTML(B)
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 24000 | Reservada: 24000 | Disponivel: 0 kbps | TCP: 1 | Recusas: 0
+GLOBAL_CORPO(kbps) objetos=21163.1 html=4.3 total=21167.3 janela=1.000s
+IP              TCP RESP OBJ LIMITE(kbps) RTT_IND(ms) ATRASO_EST(ms) BANDA(kbps) OBJ_REAL(kbps) OBJ(B) HTML(B)
+127.0.0.1         1    1   1        24000  80.874     40.437         N/D    21590.2 2646016 532
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 24000 | Reservada: 24000 | Disponivel: 0 kbps | TCP: 1 | Recusas: 0
+GLOBAL_CORPO(kbps) objetos=18457.6 html=0.2 total=18457.9 janela=1.000s
+IP              TCP RESP OBJ LIMITE(kbps) RTT_IND(ms) ATRASO_EST(ms) BANDA(kbps) OBJ_REAL(kbps) OBJ(B) HTML(B)
+127.0.0.1         1    1   1        24000     N/D        N/D         N/D    18457.6 4953600 561

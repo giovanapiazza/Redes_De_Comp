@@ -1,0 +1,12 @@
+MVP2 HTTP/1.1 QoS porta=18097 raiz=www vazao_max=96000 kbps
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 96000 | Reservada: 0 | Disponivel: 96000 kbps | TCP: 0 | Recusas: 0
+IP              TCP RESP OBJ LIMITE(kbps) RTT(ms) ATRASO(ms) BANDA(kbps) REAL(kbps) OBJ(B) HTML(B)
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 96000 | Reservada: 96000 | Disponivel: 0 kbps | TCP: 2 | Recusas: 0
+IP              TCP RESP OBJ LIMITE(kbps) RTT(ms) ATRASO(ms) BANDA(kbps) REAL(kbps) OBJ(B) HTML(B)
+127.0.0.1         2    2   2        96000   0.195      0.097         N/D    88490.2 11042816 532
+===== Servidor HTTP com QoS (V2) =====
+Capacidade: 96000 | Reservada: 96000 | Disponivel: 0 kbps | TCP: 2 | Recusas: 0
+IP              TCP RESP OBJ LIMITE(kbps) RTT(ms) ATRASO(ms) BANDA(kbps) REAL(kbps) OBJ(B) HTML(B)
+127.0.0.1         2    2   2        96000   0.195      0.097         N/D    88465.6 22102016 532

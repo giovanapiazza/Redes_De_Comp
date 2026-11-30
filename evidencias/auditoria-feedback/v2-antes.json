@@ -1,0 +1,213 @@
+[
+  {
+    "teste": "rejeita taxa zero",
+    "aprovado": true,
+    "duracao_s": 0.001,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmp_jvzts9f, linha 1"
+  },
+  {
+    "teste": "rejeita taxa negativa",
+    "aprovado": true,
+    "duracao_s": 0.0008,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmpfx2uy1og, linha 1"
+  },
+  {
+    "teste": "rejeita IP invalido",
+    "aprovado": true,
+    "duracao_s": 0.0008,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmpras9h4qz, linha 1"
+  },
+  {
+    "teste": "rejeita taxa nao numerica",
+    "aprovado": true,
+    "duracao_s": 0.0007,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmpfaldfyx3, linha 1"
+  },
+  {
+    "teste": "rejeita taxa fracionaria no arquivo",
+    "aprovado": true,
+    "duracao_s": 0.0007,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmpqsng71dg, linha 1"
+  },
+  {
+    "teste": "rejeita IP duplicado",
+    "aprovado": true,
+    "duracao_s": 0.0007,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmp111fuuy3, linha 2"
+  },
+  {
+    "teste": "rejeita campo extra",
+    "aprovado": true,
+    "duracao_s": 0.0007,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmpppiokseb, linha 1"
+  },
+  {
+    "teste": "rejeita overflow numerico",
+    "aprovado": true,
+    "duracao_s": 0.0007,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmpa2xcr2z8, linha 1"
+  },
+  {
+    "teste": "rejeita capacidade 0",
+    "aprovado": true,
+    "duracao_s": 0.0006,
+    "detalhe": "Vazao invalida"
+  },
+  {
+    "teste": "rejeita capacidade -1",
+    "aprovado": true,
+    "duracao_s": 0.0007,
+    "detalhe": "Vazao invalida"
+  },
+  {
+    "teste": "rejeita capacidade 5000abc",
+    "aprovado": true,
+    "duracao_s": 0.0007,
+    "detalhe": "Vazao invalida"
+  },
+  {
+    "teste": "rejeita capacidade 99999999999999999999999",
+    "aprovado": true,
+    "duracao_s": 0.0006,
+    "detalhe": "Vazao invalida"
+  },
+  {
+    "teste": "aceita comentarios e linhas vazias",
+    "aprovado": true,
+    "duracao_s": 1.0212,
+    "detalhe": "Servidor iniciou e encerrou normalmente."
+  },
+  {
+    "teste": "dois clientes: HTML e duas imagens grandes, persistencia e SHA256",
+    "aprovado": true,
+    "duracao_s": 4.0235,
+    "detalhe": {
+      "clientes": [
+        {
+          "bytes": 25165932,
+          "tempo_s": 3.6002
+        },
+        {
+          "bytes": 25165932,
+          "tempo_s": 3.6061
+        }
+      ],
+      "bytes_total": 50331864,
+      "tempo_lote_s": 3.6113,
+      "vazao_util_kbps": 111497.62,
+      "persistencia": true,
+      "sha256": true
+    }
+  },
+  {
+    "teste": "admissão, keep-alive ocioso e liberação após aborto",
+    "aprovado": true,
+    "duracao_s": 1.0349,
+    "detalhe": "TCP ocioso sem reserva; mesmo IP admitido; IP distinto 503 em transferência e 200 após aborto."
+  },
+  {
+    "teste": "taxas cadastrada e padrão, IPs distintos e agregados de 2 e 4 sockets",
+    "aprovado": true,
+    "duracao_s": 43.0131,
+    "detalhe": {
+      "cadastrado": {
+        "clientes_kbps": [
+          1987.9
+        ],
+        "lote_kbps": 1987.8
+      },
+      "padrao": {
+        "clientes_kbps": [
+          991.5
+        ],
+        "lote_kbps": 991.4
+      },
+      "ips_distintos": {
+        "clientes_kbps": [
+          1990.4,
+          2966.1
+        ],
+        "lote_kbps": 3980.6
+      },
+      "duas_conexoes": {
+        "clientes_kbps": [
+          993.1,
+          994.6
+        ],
+        "lote_kbps": 1986.2
+      },
+      "quatro_conexoes": {
+        "clientes_kbps": [
+          497.7,
+          498.1,
+          497.4,
+          497.0
+        ],
+        "lote_kbps": 1987.9
+      }
+    }
+  },
+  {
+    "teste": "transferência de 12 MiB como HTML e como BMP",
+    "aprovado": true,
+    "duracao_s": 5.0445,
+    "detalhe": {
+      "text/html": 0.0153,
+      "image/bmp": 4.391
+    }
+  },
+  {
+    "teste": "correlação HTML–objeto mesmo-socket",
+    "aprovado": true,
+    "duracao_s": 2.0095,
+    "detalhe": [
+      121.188
+    ]
+  },
+  {
+    "teste": "correlação HTML–objeto referer",
+    "aprovado": true,
+    "duracao_s": 2.0087,
+    "detalhe": [
+      121.171
+    ]
+  },
+  {
+    "teste": "correlação HTML–objeto head",
+    "aprovado": true,
+    "duracao_s": 2.02,
+    "detalhe": "N/D"
+  },
+  {
+    "teste": "correlação HTML–objeto alheio",
+    "aprovado": true,
+    "duracao_s": 2.0094,
+    "detalhe": "N/D"
+  },
+  {
+    "teste": "correlação HTML–objeto ambiguo",
+    "aprovado": true,
+    "duracao_s": 2.0097,
+    "detalhe": "N/D"
+  },
+  {
+    "teste": "correlação HTML–objeto outro-ip",
+    "aprovado": true,
+    "duracao_s": 2.0087,
+    "detalhe": "N/D"
+  },
+  {
+    "teste": "correlação HTML–objeto externo",
+    "aprovado": true,
+    "duracao_s": 2.0084,
+    "detalhe": "N/D"
+  },
+  {
+    "teste": "estimativa de banda útil e liberação após resposta normal",
+    "aprovado": true,
+    "duracao_s": 2.0118,
+    "detalhe": [
+      23612.9
+    ]
+  }
+]

@@ -1,0 +1,32 @@
+*   Trying 127.0.0.1:18097...
+* Connected to 127.0.0.1 (127.0.0.1) port 18097
+> GET / HTTP/1.1
+> Host: 127.0.0.1:18097
+> User-Agent: curl/8.5.0
+> Accept: */*
+> 
+< HTTP/1.1 200 OK
+< Date: Mon, 30 Nov 2026 20:11:15 GMT
+< Server: Redes-MVP2
+< Content-Type: text/html; charset=utf-8
+< Content-Length: 532
+< Connection: keep-alive
+< 
+{ [532 bytes data]
+* Connection #0 to host 127.0.0.1 left intact
+* Found bundle for host: 0x59052a7d9c00 [serially]
+* Re-using existing connection with host 127.0.0.1
+> GET /imagem1.bmp HTTP/1.1
+> Host: 127.0.0.1:18097
+> User-Agent: curl/8.5.0
+> Accept: */*
+> 
+< HTTP/1.1 200 OK
+< Date: Mon, 30 Nov 2026 20:11:15 GMT
+< Server: Redes-MVP2
+< Content-Type: image/bmp
+< Content-Length: 12582966
+< Connection: keep-alive
+< 
+{ [32768 bytes data]
+* Connection #0 to host 127.0.0.1 left intact

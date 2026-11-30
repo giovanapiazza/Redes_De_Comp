@@ -1,0 +1,4 @@
+eed04e03dae9108e79c910239d8a0e2067db1c5a4af130a79fc543ea86613e8a  www/imagem1.bmp
+eed04e03dae9108e79c910239d8a0e2067db1c5a4af130a79fc543ea86613e8a  /tmp/farc-feedback-tools/curl.bmp
+6cf72d52932924f9db36585816d5948e0a8ef68d51a4e62d5664c0d62b82c84a  www/imagem2.bmp
+6cf72d52932924f9db36585816d5948e0a8ef68d51a4e62d5664c0d62b82c84a  /tmp/farc-feedback-tools/wget.bmp

@@ -14,9 +14,9 @@ Servidor didático em C para Linux, com sockets TCP e Pthreads.
 - [Evidências de Wireshark e IPTraf-ng](evidencias/ferramentas-v2/README.md).
 - [Guia para repetir a captura com Wireshark e IPTraf](V2/COMO-VALIDAR.md).
 
-A pasta documentos contém somente o PDF final. Templates SBC, fontes LaTeX e
-relatórios intermediários foram retirados da versão atual do repositório.
-V1, V2 e evidências ficam na raiz, sem uma cópia duplicada em terceira-entrega.
+O PDF final é o registro da entrega anterior. As fontes LaTeX intermediárias
+aparecem no histórico do Git. A [auditoria inicial](documentos/auditoria-inicial.md) e o
+[suplemento técnico desta revisão](documentos/revisao-validacao.md) registram a avaliação atual.
 
 ## Dependências
 
@@ -46,15 +46,15 @@ make check
 ```
 
 A suíte cria e encerra seu próprio servidor. Não exige servidor aberto nem root.
-Os resultados são gravados em evidencias/revisao-v2 e substituem os arquivos dessa
-execução local. O registro publicado da revisão contém 17 testes aprovados.
+Os resultados locais ficam em `V2/results/` ou no diretório indicado por
+`RESULTS_DIR`. Os arquivos em `evidencias/revisao-v2` são da entrega anterior.
 
 ## Funcionalidades e limites
 
 A V2 acrescenta taxa por IP, divisão entre conexões, controle de admissão e
 painel com vazão agregada por IP. HTML não entra no limitador dos objetos.
-O intervalo HTML–objeto e as estimativas derivadas são didáticos; não medem
-diretamente RTT TCP, atraso unidirecional ou capacidade do enlace.
+O intervalo HTML–objeto aproxima o RTT da navegação. O painel separa a banda
+útil estimada da transferência, a vazão agregada observada e a taxa configurada.
 O servidor implementa um subconjunto de HTTP/1.1.
 
 ## Situação da avaliação
@@ -65,7 +65,8 @@ O PCAP e os resultados originais estão em evidencias/v2. Avaliação com Wiresh
 ## Apoio de IA e referências
 
 Tivemos auxílio de IA (OpenAI ChatGPT e Anthropic Claude) no relatório e na
-correção dos códigos, principalmente dos testes automáticos.
+correção dos códigos, principalmente dos testes automáticos. OpenAI Codex
+auxiliou na revisão posterior de HTTP, QoS, métricas, testes e documentação.
 
 Referências: especificação da disciplina 2026/2; Forouzan e Mosharraf,
 Redes de computadores: uma abordagem top-down; RFC 9110 e RFC 9112.
