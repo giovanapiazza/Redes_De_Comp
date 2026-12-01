@@ -1,5 +1,11 @@
 # Auditoria técnica baseada no feedback docente
 
+> Registro histórico do ciclo incorporado em `a4ea9ef`. As referências a
+> comportamentos que “já existiam” incluem a árvore intermediária daquela
+> revisão. O pai `a0f3a49` é a referência reproduzível imediatamente anterior
+> ao commit. A distinção entre essa referência, o ciclo intermediário e o
+> código atual consta na [auditoria de vazão](auditoria-correcao-vazao-codex.md).
+
 A referência inicial é a [matriz anterior às alterações](auditoria-feedback-inicial.md).
 O enunciado separado segue ausente. A comparação usa os requisitos fornecidos, o
 PDF histórico e o código efetivamente disponível. O servidor da demonstração na

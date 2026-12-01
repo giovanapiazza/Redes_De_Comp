@@ -228,7 +228,7 @@ static void *serve(void *arg) {
         if (file < 0) result = error_response(c->fd, status, close_it, r.head);
         else {
             struct stat st;
-            if (fstat(file, &st)) { status = 500; error_response(c->fd, status, 1, r.head); close_it = 1; }
+            if (fstat(file, &st)) { status = 500; result = error_response(c->fd, status, 1, r.head); close_it = 1; }
             else {
                 result = header(c->fd, 200, mime(path), (uint64_t)st.st_size, close_it);
                 char chunk[65536]; uint64_t left = (uint64_t)st.st_size;

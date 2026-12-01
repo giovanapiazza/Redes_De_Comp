@@ -169,3 +169,53 @@ a ferramenta conta entrada e saída do loopback.
 `V2/results/painel-janelas.txt`. O CSV contabiliza bytes de corpo já
 recebidos por um cliente e serve como comparação com a captura dedicada.
 Um ponto de leitura pode reunir vários segmentos.
+
+## Registro do T25 e ensaio entre hosts
+
+No T25, inicie o servidor com stdout e stderr gravados e observe o fluxo do
+servidor para o cliente durante uma janela estável, longe do início e do fim.
+Para loopback use `lo` e `curl --interface 127.0.0.5`. Em Ethernet ou Wi-Fi,
+identifique os endereços nas duas máquinas com `ip -br address` e confirme
+a interface de saída com `ip route get IP_DO_OUTRO_HOST`. Use a Ethernet
+dos dois hosts na primeira rodada e o Wi-Fi dos dois na segunda.
+
+No servidor, substitua o endereço pelo IP de origem real do cliente:
+
+```bash
+mkdir -p evidencias-ensaio
+ip -br address > evidencias-ensaio/interfaces-servidor.txt
+printf '%s\n' 'IP_DO_CLIENTE 2000' > evidencias-ensaio/taxas.txt
+make all fixtures
+sha256sum www/imagem1.bmp > evidencias-ensaio/sha256-servidor.txt
+./server 8080 www 5000 evidencias-ensaio/taxas.txt > evidencias-ensaio/painel.txt 2> evidencias-ensaio/server.log
+```
+
+Em terminais distintos do servidor, capture com uma ferramenta já autorizada
+e acompanhe o monitor interativo do IPTraf-ng:
+
+```bash
+sudo tcpdump -i INTERFACE -nn -s 0 -w evidencias-ensaio/trafego.pcap 'tcp port 8080'
+sudo iptraf-ng -i INTERFACE
+```
+
+No cliente, grave o corpo, a velocidade, a origem e o horário de cada ensaio:
+
+```bash
+BASE=http://IP_DO_SERVIDOR:8080
+date -Ins
+curl --noproxy '*' --http1.1 -o imagem1.bmp \
+  -w 'origem=%{local_ip} status=%{http_code} bytes=%{size_download} s=%{time_total} Bps=%{speed_download}\n' \
+  "$BASE/imagem1.bmp" | tee curl.txt
+sha256sum imagem1.bmp
+```
+
+Repita com duas e quatro instâncias simultâneas do curl na mesma máquina,
+cada uma com saída própria. Para verificar IPs independentes em paralelo,
+cadastre as duas origens e confirme os endereços no log. No IPTraf-ng,
+registre captura de tela mostrando interface, fluxo, sentido, valor,
+unidade, intervalo e horário. No Wireshark, registre segmentos de dados
+com `tcp.len > 0`, os deltas temporais e retransmissões da porta 8080.
+Exporte as janelas de 100 ms e compare as janelas estáveis com
+`OBJ_REAL`. Converta B/s para kbps multiplicando por 0,008. Compare os
+hashes e arquive PCAP, exportação, painel, configuração, telas IPTraf-ng
+e saídas do cliente. Registre hora e interface em cada repetição.

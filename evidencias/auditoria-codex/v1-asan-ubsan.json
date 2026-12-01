@@ -1,0 +1,171 @@
+{
+  "ambiente": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "data_execucao_utc": "2026-12-01T20:38:10Z",
+  "aprovados": 26,
+  "total": 26,
+  "servidor_exit_code": 0,
+  "testes": [
+    {
+      "teste": "Persistencia HTTP/1.1 e fechamento",
+      "resultado": "PASS",
+      "duracao_s": 0.042229,
+      "detalhe": "4 requisicoes e respostas no mesmo socket TCP; EOF apos Connection: close"
+    },
+    {
+      "teste": "Pipelining e continuidade apos 404",
+      "resultado": "PASS",
+      "duracao_s": 0.000628,
+      "detalhe": "3 requisicoes concatenadas; respostas em ordem 200,404,200"
+    },
+    {
+      "teste": "Cabecalho fragmentado em TCP",
+      "resultado": "PASS",
+      "duracao_s": 0.045491,
+      "detalhe": ""
+    },
+    {
+      "teste": "Integridade de imagem binaria",
+      "resultado": "PASS",
+      "duracao_s": 0.028459,
+      "detalhe": "12582966 bytes; SHA-256 identico ao original"
+    },
+    {
+      "teste": "HEAD sem corpo e persistente",
+      "resultado": "PASS",
+      "duracao_s": 0.041536,
+      "detalhe": "HEAD sem corpo; proxima resposta recebida sem bytes residuais"
+    },
+    {
+      "teste": "Concorrencia com 12 clientes",
+      "resultado": "PASS",
+      "duracao_s": 0.077786,
+      "detalhe": "{\"clientes\": 12, \"bytes\": 150995592, \"duracao_s\": 0.060388, \"vazao_agregada_mbps\": 20003.226, \"rede\": \"loopback\"}"
+    },
+    {
+      "teste": "Isolamento de cliente incompleto",
+      "resultado": "PASS",
+      "duracao_s": 0.000469,
+      "detalhe": "cliente com cabecalho incompleto nao bloqueou outro cliente"
+    },
+    {
+      "teste": "Arquivo inexistente",
+      "resultado": "PASS",
+      "duracao_s": 0.000418,
+      "detalhe": ""
+    },
+    {
+      "teste": "Metodo POST",
+      "resultado": "PASS",
+      "duracao_s": 0.000299,
+      "detalhe": ""
+    },
+    {
+      "teste": "Host ausente",
+      "resultado": "PASS",
+      "duracao_s": 0.000244,
+      "detalhe": ""
+    },
+    {
+      "teste": "Host duplicado",
+      "resultado": "PASS",
+      "duracao_s": 0.000254,
+      "detalhe": ""
+    },
+    {
+      "teste": "Versao HTTP nao suportada",
+      "resultado": "PASS",
+      "duracao_s": 0.000239,
+      "detalhe": ""
+    },
+    {
+      "teste": "Traversal literal",
+      "resultado": "PASS",
+      "duracao_s": 0.000242,
+      "detalhe": ""
+    },
+    {
+      "teste": "Traversal codificado",
+      "resultado": "PASS",
+      "duracao_s": 0.000272,
+      "detalhe": ""
+    },
+    {
+      "teste": "NUL codificado",
+      "resultado": "PASS",
+      "duracao_s": 0.000251,
+      "detalhe": ""
+    },
+    {
+      "teste": "Percentual invalido",
+      "resultado": "PASS",
+      "duracao_s": 0.000261,
+      "detalhe": ""
+    },
+    {
+      "teste": "Corpo de requisicao",
+      "resultado": "PASS",
+      "duracao_s": 0.000288,
+      "detalhe": ""
+    },
+    {
+      "teste": "Content-Length duplicado",
+      "resultado": "PASS",
+      "duracao_s": 0.000251,
+      "detalhe": ""
+    },
+    {
+      "teste": "Transfer-Encoding nao implementado",
+      "resultado": "PASS",
+      "duracao_s": 0.000264,
+      "detalhe": ""
+    },
+    {
+      "teste": "Framing ambiguo",
+      "resultado": "PASS",
+      "duracao_s": 0.000312,
+      "detalhe": ""
+    },
+    {
+      "teste": "Expect nao implementado",
+      "resultado": "PASS",
+      "duracao_s": 0.000302,
+      "detalhe": ""
+    },
+    {
+      "teste": "Cabecalho excede limite",
+      "resultado": "PASS",
+      "duracao_s": 0.000633,
+      "detalhe": ""
+    },
+    {
+      "teste": "Query string",
+      "resultado": "PASS",
+      "duracao_s": 0.000298,
+      "detalhe": ""
+    },
+    {
+      "teste": "Bloqueio de link simbolico",
+      "resultado": "PASS",
+      "duracao_s": 0.000301,
+      "detalhe": ""
+    },
+    {
+      "teste": "Limite de requisicoes por conexao",
+      "resultado": "PASS",
+      "duracao_s": 0.00586,
+      "detalhe": "100 requisicoes na conexao; encerramento anunciado na ultima"
+    },
+    {
+      "teste": "Timeout de cabecalho incompleto",
+      "resultado": "PASS",
+      "duracao_s": 10.010108,
+      "detalhe": "408 apos prazo de cabecalho de aproximadamente 10 s"
+    }
+  ],
+  "captura": {
+    "pacotes": 0,
+    "erro": "[Errno 1] Operation not permitted",
+    "ferramenta": "AF_PACKET via Python; nao Wireshark"
+  }
+}

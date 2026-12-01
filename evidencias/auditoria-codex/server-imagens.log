@@ -1,0 +1,6 @@
+ip=127.0.0.1 socket=5 request=1 method=GET target=/ status=200 bytes=532 connection=keep-alive active=2
+ip=127.0.0.1 socket=6 request=1 method=GET target=/ status=200 bytes=532 connection=keep-alive active=2
+ip=127.0.0.1 socket=5 request=2 method=GET target=/imagem1.bmp status=200 bytes=12582966 connection=keep-alive active=2
+ip=127.0.0.1 socket=6 request=2 method=GET target=/imagem1.bmp status=200 bytes=12582966 connection=keep-alive active=2
+ip=127.0.0.1 socket=5 request=3 method=GET target=/imagem2.bmp status=200 bytes=12582966 connection=keep-alive active=2
+ip=127.0.0.1 socket=6 request=3 method=GET target=/imagem2.bmp status=200 bytes=12582966 connection=keep-alive active=2

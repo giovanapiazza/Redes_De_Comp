@@ -25,6 +25,7 @@
 #define TAXA_PADRAO 1000   
 #define MAX_TAXAS 100      
 #define TAM_BLOCO 8192
+#define QUANTUM_MS 20
 #define NAV_MAX 8
 #define REF_MAX 12
 #define REF_PATH 512
@@ -57,10 +58,10 @@ typedef struct {
     char ip[INET_ADDRSTRLEN];
     int conexoes, respostas, objetos;
     long taxa;
-    int64_t proximo_envio, t_amostra, t_rtt, t_banda;
+    int64_t proximo_envio, t_amostra, t_rtt, t_html, t_banda;
     uint64_t senha, vez;
     double rtt, banda;
-    uint64_t bytes, bytes_amostra, bytes_html;
+    uint64_t bytes, bytes_amostra, bytes_html, html_amostra;
     Navegacao paginas[NAV_MAX];
 } InfoIP;
 
@@ -135,11 +136,21 @@ static long busca_taxa(const char *ip) {
 }
 static int acha_ip(const char *ip) {
     int livre = -1;
+    int pendente = -1;
     for (int i = 0; i < CONNECTION_MAX; i++) {
         if (strcmp(ips[i].ip, ip) == 0) return i;
-        if (!ips[i].conexoes &&
-            (livre < 0 || ips[i].t_amostra < ips[livre].t_amostra)) livre = i;
+        if (ips[i].conexoes) continue;
+        if (!ips[i].ip[0]) {
+            livre = i;
+        } else if (ips[i].bytes == ips[i].bytes_amostra &&
+                   ips[i].bytes_html == ips[i].html_amostra) {
+            if (livre < 0) livre = i;
+        } else {
+            pendente = i;
+        }
     }
+    // Se a tabela estiver cheia, preserve primeiro as linhas ainda não amostradas.
+    if (livre < 0) livre = pendente;
     if (livre >= 0) {
         memset(&ips[livre], 0, sizeof ips[livre]);
         strcpy(ips[livre].ip, ip);
@@ -170,12 +181,18 @@ static void conclui(InfoIP *ip, int objeto, uint64_t bytes, int64_t tempo) {
     pthread_mutex_unlock(&lock);
 }
 
+static size_t tamanho_bloco(const InfoIP *ip) {
+    // A configuração aceita apenas taxas inteiras a partir de 1 kbps.
+    uint64_t quantum = (uint64_t)ip->taxa * QUANTUM_MS / 8;
+    return quantum < TAM_BLOCO ? (size_t)quantum : TAM_BLOCO;
+}
+
 static ssize_t envia_objeto(Client *c, const char *data, size_t size) {
     InfoIP *ip = &ips[c->ip_idx];
 
-    uint64_t quantum = (uint64_t)ip->taxa * 20 / 8;
-    if (size > quantum) size = (size_t)quantum;
+    int64_t limite_tcp = 0;
     while (!stopping) {
+        if (limite_tcp && now_ms() >= limite_tcp) return -1;
         pthread_mutex_lock(&lock);
 
         uint64_t minha_vez = ip->senha++;
@@ -193,7 +210,10 @@ static ssize_t envia_objeto(Client *c, const char *data, size_t size) {
         ssize_t n = stopping ? -1 : send(c->fd, data, size, MSG_NOSIGNAL | MSG_DONTWAIT);
         int erro = stopping ? ECANCELED : errno;
         if (n > 0) {
-            ip->proximo_envio = agora + ((int64_t)n * 8000000 + ip->taxa - 1) / ip->taxa;
+            int64_t duracao = ((int64_t)n * 8000000 + ip->taxa - 1) / ip->taxa;
+            // Absorve atrasos curtos. Uma pausa maior reinicia o ritmo sem crédito.
+            int64_t base = prazo >= agora - duracao / 2 ? prazo : agora;
+            ip->proximo_envio = base + duracao;
             ip->bytes += (uint64_t)n;
             enviados_objetos += (uint64_t)n;
         }
@@ -203,10 +223,17 @@ static ssize_t envia_objeto(Client *c, const char *data, size_t size) {
         if (n >= 0) return n;
         if (erro == EINTR) continue;
         if (erro != EAGAIN && erro != EWOULDBLOCK) return -1;
-        struct pollfd socket = {c->fd, POLLOUT, 0};
-        int pronto = poll(&socket, 1, TIMEOUT_MS);
-        if (pronto < 0 && errno == EINTR) continue;
-        if (pronto <= 0 || socket.revents & (POLLERR | POLLHUP | POLLNVAL)) return -1;
+        // O cliente fica fora da fila enquanto o TCP não tem espaço.
+        if (!limite_tcp) limite_tcp = now_ms() + TIMEOUT_MS;
+        for (;;) {
+            int64_t restante = limite_tcp - now_ms();
+            if (stopping || restante <= 0) return -1;
+            struct pollfd socket = {c->fd, POLLOUT, 0};
+            int pronto = poll(&socket, 1, (int)restante);
+            if (pronto < 0 && errno == EINTR) continue;
+            if (pronto <= 0 || socket.revents & (POLLERR | POLLHUP | POLLNVAL)) return -1;
+            break;
+        }
     }
     return -1;
 }
@@ -240,10 +267,12 @@ static void *painel(void *arg) {
             if (!ip->ip[0]) continue;
             int64_t intervalo = agora - ip->t_amostra;
             uint64_t delta = ip->bytes - ip->bytes_amostra;
+            uint64_t delta_html = ip->bytes_html - ip->html_amostra;
             double real = intervalo > 0 ? delta * 8e6 / intervalo : 0;
             ip->bytes_amostra = ip->bytes;
+            ip->html_amostra = ip->bytes_html;
             ip->t_amostra = agora;
-            if (!ip->respostas && !delta) continue;
+            if (!ip->respostas && !delta && !delta_html) continue;
             struct Linha *linha = &linhas[total++];
             *linha = (struct Linha){.con = ip->conexoes, .respostas = ip->respostas,
                 .objetos = ip->objetos, .taxa = ip->taxa, .banda = agora - ip->t_banda <= NAV_NS ? ip->banda : 0, .real = real,
@@ -401,7 +430,7 @@ static void correlaciona(Client *c, const Request *r, int fd, int html, int64_t 
         }
     }
     if (candidatas == 1) {
-        if (recebido > ip->t_rtt) {
+        if (recebido > ip->t_rtt && recebido > ip->t_html) {
             ip->t_rtt = recebido;
             ip->rtt = (recebido - unica->recebido) / 1e6;
         }
@@ -409,6 +438,7 @@ static void correlaciona(Client *c, const Request *r, int fd, int html, int64_t 
     }
     if (html) {
         *(mesma ? mesma : antiga) = nova;
+        if (recebido > ip->t_html) ip->t_html = recebido;
         if (recebido > ip->t_rtt) ip->t_rtt = 0;
     }
     pthread_mutex_unlock(&lock);
@@ -449,7 +479,7 @@ static void *serve(void *arg) {
         if (file < 0) result = error_response(c->fd, status, close_it, r.head);
         else {
             struct stat st;
-            if (fstat(file, &st)) { status = 500; error_response(c->fd, status, 1, r.head); close_it = 1; }
+            if (fstat(file, &st)) { status = 500; result = error_response(c->fd, status, 1, r.head); close_it = 1; }
             else {
                 const char *tipo = mime(path);
                 int html = !strncmp(tipo, "text/html", 9);
@@ -465,8 +495,9 @@ static void *serve(void *arg) {
                     result = header(c->fd, 200, tipo, (uint64_t)st.st_size, close_it);
                     char chunk[TAM_BLOCO];
                     uint64_t left = (uint64_t)st.st_size;
+                    size_t bloco = objeto ? tamanho_bloco(ip) : sizeof chunk;
                     while (!r.head && result == 0 && left) {
-                        size_t amount = left < sizeof chunk ? (size_t)left : sizeof chunk;
+                        size_t amount = left < bloco ? (size_t)left : bloco;
                         ssize_t n = read(file, chunk, amount);
                         if (n < 0 && errno == EINTR) continue;
                         if (n <= 0) { result = -1; break; }

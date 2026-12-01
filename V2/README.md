@@ -47,8 +47,12 @@ em rede física estão no [guia experimental](COMO-VALIDAR.md).
   envio. O intervalo de um bloco é `8 × bytes / (1000 × taxa_kbps)` segundos.
   O relógio monotônico e o número de bytes aceitos pelo TCP determinam quando
   o próximo bloco pode sair. O primeiro bloco pode sair de imediato. Blocos
-  são de até 8 KiB, normalmente menores nas taxas baixas. Uma conexão que
-  aguarda espaço no TCP libera o turno para as demais.
+  usam `min(8192, taxa_kbps × 20 / 8)` bytes, com divisão inteira aplicada
+  antes da leitura do arquivo. Em 500, 1000, 2000 e 3000 kbps, são 1250,
+  2500, 5000 e 7500 bytes. O último bloco pode ser menor. O prazo anterior
+  absorve atrasos de até meia duração do bloco. Após pausas maiores, o cálculo
+  recomeça no instante atual. Uma conexão que aguarda espaço no TCP libera
+  o turno e volta ao fim da fila quando pode escrever.
 - HTML (`.html` e `.htm`) ocupa uma reserva durante a resposta e seu corpo
   é contado separadamente. A espera de QoS só se aplica a corpos de
   objetos. Capacidade reservada é um limite de admissão para taxas de
@@ -58,13 +62,17 @@ em rede física estão no [guia experimental](COMO-VALIDAR.md).
 ## Painel e estimativas
 
 O painel atualiza a cada segundo. As linhas representam IPs com resposta em
-curso ou bytes de objetos enviados na última janela. As linhas de IP encerrado
-têm contadores TCP/RESP/OBJ zerados. Mostra sockets TCP, respostas e transferências de objetos em curso,
+curso ou bytes de corpo enviados na última janela, inclusive HTML. Uma linha
+pode ter TCP/RESP/OBJ zerados quando a transferência terminou entre amostras.
+Mostra sockets TCP, respostas e transferências de objetos em curso,
 limite configurado, capacidade total/reservada/disponível, recusas e bytes de
 corpo. OBJ_REAL usa a diferença de bytes de objetos entre amostras. GLOBAL_CORPO
 informa objetos, HTML e soma a partir de contadores independentes do ciclo de
 vida das entradas por IP. Sua duração é a janela em segundos medida sob mutex.
 Os contadores são mantidos enquanto houver espaço para aquele IP na tabela.
+Na reutilização das 128 entradas, o servidor prioriza as livres ou já
+amostradas. Se todas as entradas reutilizáveis contiverem bytes pendentes,
+o total global preserva esses bytes e o painel pode perder a linha por IP.
 
 - **RTT indireto** em ms = timestamp do cabeçalho do primeiro objeto
   referenciado solicitado menos timestamp do cabeçalho do HTML, em
@@ -91,7 +99,7 @@ Os contadores são mantidos enquanto houver espaço para aquele IP na tabela.
   transferência no regime observado, condicionada ao QoS, à concorrência,
   ao buffer do socket e à rede. Capacidade física do enlace e vazão
   recebida pelo cliente requerem medições próprias.
-- **REAL** em kbps = `8 × delta_bytes_objetos / (1000 × delta_segundos)`.
+- **OBJ_REAL** em kbps = `8 × delta_bytes_objetos / (1000 × delta_segundos)`.
   É o envio agregado do IP na janela atual. O painel exibe `N/D` para
   estimativas ainda indisponíveis ou com mais de 30 s.
 

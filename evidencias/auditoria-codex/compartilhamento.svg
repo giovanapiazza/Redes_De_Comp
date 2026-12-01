@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="950" height="415" viewBox="0 0 950 415"><rect width="100%" height="100%" fill="white"/><g fill="#152537" font-family="sans-serif">
+<text x="35" y="35" font-size="20" text-anchor="start">Compartilhamento e redistribuição — limite de 2000 kbps por IP</text>
+<rect x="95" y="52" width="14" height="10" fill="#3366a8"/>
+<text x="115" y="62" font-size="13" text-anchor="start">TCP 1</text>
+<rect x="250" y="52" width="14" height="10" fill="#ca522d"/>
+<text x="270" y="62" font-size="13" text-anchor="start">TCP 2</text>
+<rect x="405" y="52" width="14" height="10" fill="#248268"/>
+<text x="425" y="62" font-size="13" text-anchor="start">TCP 3</text>
+<rect x="560" y="52" width="14" height="10" fill="#6e55a2"/>
+<text x="580" y="62" font-size="13" text-anchor="start">TCP 4</text>
+<text x="326" y="88" font-size="12" text-anchor="start">Vazão de corpo recebido (kbps)</text>
+<text x="328" y="110" font-size="11" text-anchor="middle">0</text>
+<line x1="328" y1="116" x2="328" y2="393" stroke="#b9c1c9"/>
+<text x="433" y="110" font-size="11" text-anchor="middle">400</text>
+<line x1="433" y1="116" x2="433" y2="393" stroke="#b9c1c9"/>
+<text x="538" y="110" font-size="11" text-anchor="middle">800</text>
+<line x1="538" y1="116" x2="538" y2="393" stroke="#b9c1c9"/>
+<text x="643" y="110" font-size="11" text-anchor="middle">1200</text>
+<line x1="643" y1="116" x2="643" y2="393" stroke="#b9c1c9"/>
+<text x="748" y="110" font-size="11" text-anchor="middle">1600</text>
+<line x1="748" y1="116" x2="748" y2="393" stroke="#b9c1c9"/>
+<text x="853" y="110" font-size="11" text-anchor="middle">2000</text>
+<line x1="853" y1="116" x2="853" y2="393" stroke="#b9c1c9"/>
+<text x="35" y="145" font-size="13" text-anchor="start">Redistribuição · antes da entrada</text>
+<rect x="328" y="132" width="529.17375" height="20" fill="#3366a8"/>
+<text x="592.586875" y="146" font-size="12" text-anchor="middle" fill="white">2015.9</text>
+<text x="35" y="195" font-size="13" text-anchor="start">Redistribuição · 2 TCPs em andamento</text>
+<rect x="328" y="182" width="260.37375" height="20" fill="#3366a8"/>
+<text x="458.186875" y="196" font-size="12" text-anchor="middle" fill="white">991.9</text>
+<rect x="588.37375" y="182" width="268.77375" height="20" fill="#ca522d"/>
+<text x="722.760625" y="196" font-size="12" text-anchor="middle" fill="white">1023.9</text>
+<text x="35" y="245" font-size="13" text-anchor="start">Redistribuição · após saída</text>
+<rect x="328" y="232" width="529.1475" height="20" fill="#3366a8"/>
+<text x="592.57375" y="246" font-size="12" text-anchor="middle" fill="white">2015.8</text>
+<text x="35" y="295" font-size="13" text-anchor="start">Benchmark · 2 TCPs</text>
+<rect x="328" y="282" width="262.5" height="20" fill="#3366a8"/>
+<text x="459.25" y="296" font-size="12" text-anchor="middle" fill="white">1000.0</text>
+<rect x="590.5" y="282" width="262.5" height="20" fill="#ca522d"/>
+<text x="721.75" y="296" font-size="12" text-anchor="middle" fill="white">1000.0</text>
+<text x="35" y="345" font-size="13" text-anchor="start">Benchmark · 4 TCPs</text>
+<rect x="328" y="332" width="131.25" height="20" fill="#3366a8"/>
+<text x="393.625" y="346" font-size="12" text-anchor="middle" fill="white">500.0</text>
+<rect x="459.25" y="332" width="131.25" height="20" fill="#ca522d"/>
+<text x="524.875" y="346" font-size="12" text-anchor="middle" fill="white">500.0</text>
+<rect x="590.5" y="332" width="131.25" height="20" fill="#248268"/>
+<text x="656.125" y="346" font-size="12" text-anchor="middle" fill="white">500.0</text>
+<rect x="721.75" y="332" width="131.25" height="20" fill="#6e55a2"/>
+<text x="787.375" y="346" font-size="12" text-anchor="middle" fill="white">500.0</text>
+</g></svg>

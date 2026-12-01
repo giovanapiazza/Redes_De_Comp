@@ -449,6 +449,86 @@ def rtt_nova_navegacao():
     return valores
 
 
+def clientes_lentos():
+    s = Server('127.0.0.2 128000\n127.0.0.3 128000\n', 128000)
+    lentos = []
+    try:
+        for _ in range(2):
+            conn = socket.socket()
+            lentos.append(conn)
+            conn.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+            conn.settimeout(4)
+            conn.bind(('127.0.0.2', 0))
+            conn.connect(('127.0.0.1', s.port))
+            conn.sendall(raw_get('/imagem1.bmp'))
+            assert conn.recv(1) == b'H'
+
+        with closing(s.client('127.0.0.3')) as c:
+            r = request(c, '/')
+            assert r.status == 503
+            r.read()
+
+        esperado = hashlib.sha256((WEB / 'imagem1.bmp').read_bytes()).digest()
+        with closing(s.client('127.0.0.2')) as c:
+            inicio = time.monotonic()
+            r = request(c, '/imagem1.bmp')
+            assert r.status == 200 and hashlib.sha256(r.read()).digest() == esperado
+            duracao = time.monotonic() - inicio
+            assert duracao < 5, duracao
+
+        for conn in lentos:
+            conn.close()
+        for _ in range(40):
+            with closing(s.client('127.0.0.3')) as c:
+                r = request(c, '/')
+                r.read()
+                if r.status == 200:
+                    break
+            time.sleep(.05)
+        else:
+            raise AssertionError('reserva mantida após desconexão')
+
+        conn = s.client('127.0.0.3')
+        lentos.append(conn)
+        r = request(conn, '/imagem1.bmp')
+        assert r.status == 200 and r.read(1)
+        return {'cliente_ativo_s': round(duracao, 3), 'sha256': True,
+                'reserva_liberada': True}
+    finally:
+        s.close()
+        for conn in lentos:
+            conn.close()
+
+
+def painel_html_curto():
+    s = Server('127.0.0.5 500\n', 500)
+    try:
+        with closing(s.client('127.0.0.5')) as c:
+            r = request(c, '/', headers={'Connection': 'close'})
+            assert r.status == 200
+            tamanho = len(r.read())
+        time.sleep(2.1)
+    finally:
+        s.close()
+    linhas = [linha.split() for linha in s.panel.splitlines() if linha.startswith('127.0.0.5 ')]
+    assert len(linhas) == 1 and linhas[0][1:4] == ['0', '0', '0'], linhas
+    assert linhas[0][-3:] == ['0.0', '0', str(tamanho)], linhas
+    assert re.search(r'objetos=0\.0 html=[1-9]', s.panel), s.panel
+    return {'bytes_html': tamanho, 'linha_apos_fechamento': linhas[0]}
+
+
+def taxa_minima():
+    (WEB / 'minimo.bin').write_bytes(bytes(range(53)))
+    s = Server('127.0.0.5 1\n', 1)
+    try:
+        with closing(s.client('127.0.0.5')) as c:
+            r = request(c, '/minimo.bin')
+            assert r.status == 200 and r.read() == bytes(range(53))
+    finally:
+        s.close()
+    return {'kbps': 1, 'bytes': 53, 'quantum': 2}
+
+
 check('RTT volta a N/D em nova página sem objeto vinculado', rtt_nova_navegacao)
 check('T12 T14 pipeline ordenado íntegro', pipeline)
 check('T13 pipeline fragmentado', lambda: pipeline(fragmentado=True))
@@ -456,6 +536,9 @@ check('T15 teto configurado e pipeline excedente', lambda: pipeline(teto=3))
 check('T07 T08 entrada, saída e redistribuição por IP', redistribuicao)
 check('T22 T23 painel global e janelas de 100 ms', janela_vazao)
 check('T26 32 TCPs concorrentes e 256 respostas', carga)
+check('clientes sem leitura, abortos, integridade e parada com transferência', clientes_lentos)
+check('painel mantém uma amostra de HTML concluído e depois volta a omitir o IP', painel_html_curto)
+check('taxa mínima com último bloco menor que o quantum', taxa_minima)
 
 (OUT / 'resultados.json').write_text(json.dumps(results, ensure_ascii=False, indent=2))
 print(f'{sum(x["aprovado"] for x in results)}/{len(results)} testes aprovados')

@@ -1,0 +1,394 @@
+[
+  {
+    "teste": "rejeita taxa zero",
+    "aprovado": true,
+    "duracao_s": 0.012,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmp_m2tzoqj, linha 1"
+  },
+  {
+    "teste": "rejeita taxa negativa",
+    "aprovado": true,
+    "duracao_s": 0.013,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmpo6vg_bb_, linha 1"
+  },
+  {
+    "teste": "rejeita IP invalido",
+    "aprovado": true,
+    "duracao_s": 0.0453,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmpyb95s5s3, linha 1"
+  },
+  {
+    "teste": "rejeita taxa nao numerica",
+    "aprovado": true,
+    "duracao_s": 0.017,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmp8vf3uspz, linha 1"
+  },
+  {
+    "teste": "rejeita taxa fracionaria no arquivo",
+    "aprovado": true,
+    "duracao_s": 0.0102,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmppt20v0fk, linha 1"
+  },
+  {
+    "teste": "rejeita IP duplicado",
+    "aprovado": true,
+    "duracao_s": 0.0105,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmp0396177v, linha 2"
+  },
+  {
+    "teste": "rejeita campo extra",
+    "aprovado": true,
+    "duracao_s": 0.0112,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmpfvkqcylt, linha 1"
+  },
+  {
+    "teste": "rejeita overflow numerico",
+    "aprovado": true,
+    "duracao_s": 0.0107,
+    "detalhe": "Arquivo de taxas invalido: /tmp/tmp83__bepg, linha 1"
+  },
+  {
+    "teste": "rejeita capacidade 0",
+    "aprovado": true,
+    "duracao_s": 0.0101,
+    "detalhe": "Vazao invalida"
+  },
+  {
+    "teste": "rejeita capacidade -1",
+    "aprovado": true,
+    "duracao_s": 0.0111,
+    "detalhe": "Vazao invalida"
+  },
+  {
+    "teste": "rejeita capacidade 5000abc",
+    "aprovado": true,
+    "duracao_s": 0.0106,
+    "detalhe": "Vazao invalida"
+  },
+  {
+    "teste": "rejeita capacidade 99999999999999999999999",
+    "aprovado": true,
+    "duracao_s": 0.01,
+    "detalhe": "Vazao invalida"
+  },
+  {
+    "teste": "aceita comentarios e linhas vazias",
+    "aprovado": true,
+    "duracao_s": 1.0385,
+    "detalhe": "Servidor iniciou e encerrou normalmente."
+  },
+  {
+    "teste": "dois clientes: HTML e duas imagens grandes, persistencia e SHA256",
+    "aprovado": true,
+    "duracao_s": 4.0604,
+    "detalhe": {
+      "clientes": [
+        {
+          "bytes": 25165932,
+          "tempo_s": 3.2434
+        },
+        {
+          "bytes": 25165932,
+          "tempo_s": 3.2375
+        }
+      ],
+      "bytes_total": 50331864,
+      "tempo_lote_s": 3.2472,
+      "vazao_util_kbps": 123999.84,
+      "persistencia": true,
+      "sha256": true
+    }
+  },
+  {
+    "teste": "admissão, keep-alive ocioso e liberação após aborto",
+    "aprovado": true,
+    "duracao_s": 1.0344,
+    "detalhe": "TCP ocioso sem reserva; mesmo IP admitido; IP distinto 503 em transferência e 200 após aborto."
+  },
+  {
+    "teste": "taxas cadastrada e padrão, IPs distintos e agregados de 2 e 4 sockets",
+    "aprovado": true,
+    "duracao_s": 49.0631,
+    "detalhe": {
+      "500_kbps": {
+        "clientes_kbps": [
+          501.5
+        ],
+        "lote_kbps": 501.5
+      },
+      "1000_kbps": {
+        "clientes_kbps": [
+          1007.6
+        ],
+        "lote_kbps": 1007.5
+      },
+      "cadastrado": {
+        "clientes_kbps": [
+          2006.1
+        ],
+        "lote_kbps": 2006.0
+      },
+      "padrao": {
+        "clientes_kbps": [
+          1000.9
+        ],
+        "lote_kbps": 1000.8
+      },
+      "ips_distintos": {
+        "clientes_kbps": [
+          2006.3,
+          3016.0
+        ],
+        "lote_kbps": 4012.2
+      },
+      "duas_conexoes": {
+        "clientes_kbps": [
+          1001.8,
+          1000.2
+        ],
+        "lote_kbps": 2000.2
+      },
+      "quatro_conexoes": {
+        "clientes_kbps": [
+          500.9,
+          500.5,
+          500.1,
+          501.3
+        ],
+        "lote_kbps": 2000.2
+      }
+    }
+  },
+  {
+    "teste": "transferência de 12 MiB como HTML e como BMP",
+    "aprovado": true,
+    "duracao_s": 5.0386,
+    "detalhe": {
+      "text/html": 0.0139,
+      "image/bmp": 4.2381
+    }
+  },
+  {
+    "teste": "correlação HTML–objeto mesmo-socket",
+    "aprovado": true,
+    "duracao_s": 2.0595,
+    "detalhe": [
+      121.06
+    ]
+  },
+  {
+    "teste": "correlação HTML–objeto referer",
+    "aprovado": true,
+    "duracao_s": 2.0606,
+    "detalhe": [
+      121.745
+    ]
+  },
+  {
+    "teste": "correlação HTML–objeto head",
+    "aprovado": true,
+    "duracao_s": 2.0187,
+    "detalhe": "N/D"
+  },
+  {
+    "teste": "correlação HTML–objeto alheio",
+    "aprovado": true,
+    "duracao_s": 2.0598,
+    "detalhe": "N/D"
+  },
+  {
+    "teste": "correlação HTML–objeto ambiguo",
+    "aprovado": true,
+    "duracao_s": 2.061,
+    "detalhe": "N/D"
+  },
+  {
+    "teste": "correlação HTML–objeto outro-ip",
+    "aprovado": true,
+    "duracao_s": 2.0597,
+    "detalhe": "N/D"
+  },
+  {
+    "teste": "correlação HTML–objeto externo",
+    "aprovado": true,
+    "duracao_s": 2.0598,
+    "detalhe": "N/D"
+  },
+  {
+    "teste": "correlação HTML–objeto robots",
+    "aprovado": true,
+    "duracao_s": 3.0604,
+    "detalhe": [
+      1171.758
+    ]
+  },
+  {
+    "teste": "correlação HTML–objeto favicon",
+    "aprovado": true,
+    "duracao_s": 3.0606,
+    "detalhe": [
+      1172.016
+    ]
+  },
+  {
+    "teste": "correlação HTML–objeto direta",
+    "aprovado": true,
+    "duracao_s": 2.0192,
+    "detalhe": "N/D"
+  },
+  {
+    "teste": "estimativa de banda útil e liberação após resposta normal",
+    "aprovado": true,
+    "duracao_s": 2.0539,
+    "detalhe": [
+      24167.2
+    ]
+  },
+  {
+    "teste": "RTT volta a N/D em nova página sem objeto vinculado",
+    "aprovado": true,
+    "duracao_s": 3.0285,
+    "detalhe": [
+      "80.793",
+      "N/D"
+    ]
+  },
+  {
+    "teste": "T12 T14 pipeline ordenado íntegro",
+    "aprovado": true,
+    "duracao_s": 2.064,
+    "detalhe": {
+      "tcp": 1,
+      "codigos": [
+        200,
+        404,
+        200
+      ],
+      "bytes_bmp": 12582966,
+      "sha256": "eed04e03dae9108e79c910239d8a0e2067db1c5a4af130a79fc543ea86613e8a",
+      "EOF": true,
+      "fragmentado": false,
+      "teto": 100
+    }
+  },
+  {
+    "teste": "T13 pipeline fragmentado",
+    "aprovado": true,
+    "duracao_s": 2.0624,
+    "detalhe": {
+      "tcp": 1,
+      "codigos": [
+        200,
+        404,
+        200
+      ],
+      "bytes_bmp": 12582966,
+      "sha256": "eed04e03dae9108e79c910239d8a0e2067db1c5a4af130a79fc543ea86613e8a",
+      "EOF": true,
+      "fragmentado": true,
+      "teto": 100
+    }
+  },
+  {
+    "teste": "T15 teto configurado e pipeline excedente",
+    "aprovado": true,
+    "duracao_s": 2.0607,
+    "detalhe": {
+      "tcp": 1,
+      "codigos": [
+        200,
+        404,
+        200
+      ],
+      "bytes_bmp": 12582966,
+      "sha256": "eed04e03dae9108e79c910239d8a0e2067db1c5a4af130a79fc543ea86613e8a",
+      "EOF": true,
+      "fragmentado": false,
+      "teto": 3
+    }
+  },
+  {
+    "teste": "T07 T08 entrada, saída e redistribuição por IP",
+    "aprovado": true,
+    "duracao_s": 5.0294,
+    "detalhe": {
+      "sozinho_kbps": 1983.8,
+      "juntos_kbps": [
+        991.9,
+        1023.9
+      ],
+      "apos_saida_kbps": 2015.9
+    }
+  },
+  {
+    "teste": "T22 T23 painel global e janelas de 100 ms",
+    "aprovado": true,
+    "duracao_s": 9.069,
+    "detalhe": {
+      "cliente_kbps": 1000.9,
+      "painel_janelas_estaveis_kbps": [
+        999.6,
+        999.8,
+        999.8,
+        999.8,
+        999.8,
+        999.8,
+        999.8,
+        999.8
+      ],
+      "min_100ms_kbps": 1000.0,
+      "max_100ms_kbps": 1000.0,
+      "maior_leitura_bytes": 2500
+    }
+  },
+  {
+    "teste": "T26 32 TCPs concorrentes e 256 respostas",
+    "aprovado": true,
+    "duracao_s": 1.0572,
+    "detalhe": {
+      "tcp": 32,
+      "respostas_integros": 256
+    }
+  },
+  {
+    "teste": "clientes sem leitura, abortos, integridade e parada com transferência",
+    "aprovado": true,
+    "duracao_s": 2.0633,
+    "detalhe": {
+      "cliente_ativo_s": 1.004,
+      "sha256": true,
+      "reserva_liberada": true
+    }
+  },
+  {
+    "teste": "painel mantém uma amostra de HTML concluído e depois volta a omitir o IP",
+    "aprovado": true,
+    "duracao_s": 3.0432,
+    "detalhe": {
+      "bytes_html": 532,
+      "linha_apos_fechamento": [
+        "127.0.0.5",
+        "0",
+        "0",
+        "0",
+        "500",
+        "N/D",
+        "N/D",
+        "N/D",
+        "0.0",
+        "0",
+        "532"
+      ]
+    }
+  },
+  {
+    "teste": "taxa mínima com último bloco menor que o quantum",
+    "aprovado": true,
+    "duracao_s": 1.0541,
+    "detalhe": {
+      "kbps": 1,
+      "bytes": 53,
+      "quantum": 2
+    }
+  }
+]

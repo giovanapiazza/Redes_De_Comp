@@ -1,0 +1,7 @@
+/usr/bin/tcpdump
+/usr/bin/dumpcap
+/usr/bin/wireshark
+tcpdump -i lo -nn -c 1 -w /tmp/redes-probe.pcap tcp (fora do sandbox):
+tcpdump: lo: You don't have permission to perform this capture on that device (socket: Operation not permitted)
+dumpcap -D (fora do sandbox): Permission denied
+ThreadSanitizer: unexpected memory mapping (exit 66); repetição fora do sandbox exit 139.
